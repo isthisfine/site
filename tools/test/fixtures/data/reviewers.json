@@ -1,0 +1,4 @@
+[
+  { "id": "claude", "kind": "ai", "displayName": "Claude (AI agent team)", "linkedinUrl": null, "gravatarUrl": null, "avatar": null, "profileSource": "manual", "refreshedAt": "2026-11-24T00:00:00Z" },
+  { "id": "sam-admin", "kind": "human", "displayName": "Sam Admin", "linkedinUrl": "https://www.linkedin.com/in/sam-admin-example", "gravatarUrl": null, "avatar": null, "profileSource": "manual", "refreshedAt": "2026-11-24T00:00:00Z" }
+]

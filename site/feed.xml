@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>tag:isthisfine.com,2026:feed</id>
+  <title>Is this fine? updates</title>
+  <subtitle>New, reviewed, updated and retracted CVE entries on isthisfine.com.</subtitle>
+  <link rel="self" type="application/atom+xml" href="https://isthisfine.com/feed.xml"/>
+  <link rel="alternate" type="text/html" href="https://isthisfine.com/"/>
+  <updated>2026-11-24T00:00:00Z</updated>
+  <author><name>isthisfine.com</name></author>
+  <rights>Data: CC BY 4.0, isthisfine.com</rights>
+</feed>

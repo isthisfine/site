@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "isthisfine.com glossary",
+  "description": "data/glossary.json, published as /glossary.json. `short` is the pop-up text: mini-markup without [[ref:]] or {{term:}}. `long` may link other terms with {{term:}} but has no [[ref:]] (glossary entries have no reference list). See schema/README.md §3 and §6.",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "term", "aliases", "short", "long", "learnMore"],
+    "properties": {
+      "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 48 },
+      "term": { "type": "string", "minLength": 1, "maxLength": 60, "x-text": "plain" },
+      "aliases": {
+        "type": "array", "uniqueItems": true, "maxItems": 10,
+        "items": { "type": "string", "minLength": 1, "maxLength": 60, "x-text": "plain" }
+      },
+      "short": { "type": "string", "minLength": 1, "maxLength": 240, "x-text": "markup", "x-markup-allow": ["bold", "code"] },
+      "long": { "type": "string", "minLength": 1, "maxLength": 1500, "x-text": "markup", "x-markup-allow": ["bold", "code", "term"] },
+      "learnMore": {
+        "oneOf": [
+          { "type": "string", "pattern": "^/learn/([a-z0-9]+(-[a-z0-9]+)*/)?(#[a-z0-9]+(-[a-z0-9]+)*)?$" },
+          { "type": "null" }
+        ]
+      }
+    }
+  }
+}

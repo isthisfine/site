@@ -1,0 +1,387 @@
+[
+  {
+    "id": "cve",
+    "term": "CVE",
+    "aliases": [
+      "CVE ID",
+      "Common Vulnerabilities and Exposures"
+    ],
+    "short": "A public ID for one known security flaw, like CVE-2024-6387. The ID names the problem; it says nothing about how bad it is for you.",
+    "long": "CVE stands for Common Vulnerabilities and Exposures. Each ID points to one flaw in one product or library, so everyone can talk about the same thing. IDs are handed out by a {{term:cna}}, and the {{term:nvd}} adds scores and details later. Having a CVE ID doesn't mean a flaw is serious or that it affects you; that depends on what you run and how.",
+    "learnMore": "/learn/headline-vs-reality/"
+  },
+  {
+    "id": "cvss",
+    "term": "CVSS",
+    "aliases": [
+      "CVSS score",
+      "base score",
+      "Common Vulnerability Scoring System"
+    ],
+    "short": "A 0.0 to 10.0 severity score for a flaw. It rates the flaw in general, not the risk to your systems.",
+    "long": "The Common Vulnerability Scoring System is maintained by FIRST. The **base score** comes from a short {{term:cvss-vector|vector}} that describes how the flaw can be reached and what an attacker gets. 7.0 to 8.9 is rated High and 9.0 to 10.0 Critical. The base score assumes a worst-case setup, so a 10.0 can be harmless to you if you don't run the affected code, or if nobody can reach it.",
+    "learnMore": "/learn/reading-a-cvss-vector/"
+  },
+  {
+    "id": "cvss-vector",
+    "term": "CVSS vector",
+    "aliases": [
+      "vector string"
+    ],
+    "short": "The short code behind a CVSS score, like `AV:N/AC:L/PR:N`. Each part answers one question about the flaw.",
+    "long": "A vector such as `CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H` lists the answers used to compute a {{term:cvss}} score: {{term:attack-vector|how it's reached}} (AV), {{term:attack-complexity|how hard it is}} (AC), {{term:privileges-required|what access is needed}} (PR), {{term:user-interaction|whether someone has to click}} (UI), {{term:cvss-scope|scope}} (S), and the impact on confidentiality, integrity and availability (C, I, A). Reading the vector tells you more than the number does.",
+    "learnMore": "/learn/reading-a-cvss-vector/"
+  },
+  {
+    "id": "attack-vector",
+    "term": "attack vector",
+    "aliases": [],
+    "short": "Where an attacker has to be to use the flaw: anywhere on the network, on a nearby network, logged in locally, or physically at the machine.",
+    "long": "In a {{term:cvss-vector}}, AV:N means network (often the internet), AV:A adjacent (the same local network), AV:L local (already on the machine), and AV:P physical access. Network is the scariest on paper, but it only matters if the vulnerable service is actually {{term:internet-facing}} or reachable by people you don't trust.",
+    "learnMore": "/learn/who-can-reach-it/"
+  },
+  {
+    "id": "attack-complexity",
+    "term": "attack complexity",
+    "aliases": [],
+    "short": "Whether the attack works reliably (Low) or depends on conditions the attacker can't fully control, like winning a timing race (High).",
+    "long": "AC:H in a {{term:cvss-vector}} means the attacker needs luck, preparation or many tries, for example to win a {{term:race-condition}}. That slows an attack down, but it doesn't stop a patient attacker.",
+    "learnMore": "/learn/reading-a-cvss-vector/"
+  },
+  {
+    "id": "privileges-required",
+    "term": "privileges required",
+    "aliases": [],
+    "short": "What access the attacker needs before the attack: none, a normal account, or an admin account.",
+    "long": "PR:N in a {{term:cvss-vector}} means no account at all, so anyone who can reach the service can try. PR:L means an ordinary user account, and PR:H an administrator.",
+    "learnMore": "/learn/reading-a-cvss-vector/"
+  },
+  {
+    "id": "user-interaction",
+    "term": "user interaction",
+    "aliases": [],
+    "short": "Whether someone other than the attacker has to do something, like open a file or click a link, for the attack to work.",
+    "long": "UI:N in a {{term:cvss-vector}} means the attacker can do it alone. UI:R means a person has to take part, which usually means the attack has to trick someone first.",
+    "learnMore": "/learn/who-can-reach-it/#user-interaction"
+  },
+  {
+    "id": "cvss-scope",
+    "term": "CVSS scope",
+    "aliases": [
+      "scope changed"
+    ],
+    "short": "Whether a successful attack can reach beyond the vulnerable component itself (S:C) or stays inside it (S:U).",
+    "long": "Scope changed (S:C) in a {{term:cvss-vector}} means the attacker can affect things the vulnerable component doesn't own, for example breaking out of a sandbox. It pushes the {{term:cvss}} score up.",
+    "learnMore": "/learn/reading-a-cvss-vector/"
+  },
+  {
+    "id": "cna",
+    "term": "CNA",
+    "aliases": [
+      "CVE Numbering Authority"
+    ],
+    "short": "An organization allowed to assign CVE IDs, often the vendor of the affected product.",
+    "long": "CVE Numbering Authorities include vendors, open-source foundations, Linux distributions and research groups. A CNA usually writes the first description of a flaw and often gives the first {{term:cvss}} score. When the {{term:nvd}} hasn't scored a CVE yet, this site uses the CNA's score and says so.",
+    "learnMore": "/learn/headline-vs-reality/"
+  },
+  {
+    "id": "nvd",
+    "term": "NVD",
+    "aliases": [
+      "National Vulnerability Database"
+    ],
+    "short": "The US National Vulnerability Database, run by NIST. It adds scores, weakness types and affected-product data to CVE records.",
+    "long": "The NVD takes each {{term:cve}} record and adds its own analysis: a {{term:cvss}} score, a {{term:cwe}} weakness type and lists of affected products. This site's official score is the NVD's when there is one.",
+    "learnMore": "/learn/headline-vs-reality/"
+  },
+  {
+    "id": "cwe",
+    "term": "CWE",
+    "aliases": [
+      "Common Weakness Enumeration"
+    ],
+    "short": "A catalog of kinds of software mistakes, like CWE-362 (race condition). It names the type of bug, not the specific flaw.",
+    "long": "The Common Weakness Enumeration is a list of bug types maintained by MITRE. A CVE is tagged with one or more CWE IDs so people can group similar flaws, for example every {{term:race-condition}} or every injection bug.",
+    "learnMore": "/learn/headline-vs-reality/"
+  },
+  {
+    "id": "kev",
+    "term": "KEV",
+    "aliases": [
+      "Known Exploited Vulnerabilities",
+      "KEV catalog"
+    ],
+    "short": "CISA's list of CVEs with reliable evidence of real attacks. If a CVE is on it, attackers have used it.",
+    "long": "The Known Exploited Vulnerabilities catalog is kept by CISA, the US cybersecurity agency. A CVE is added when there's reliable evidence it has been {{term:exploited-in-the-wild}}. US federal agencies must fix listed CVEs by a due date. Not being on the list doesn't prove nobody is exploiting a flaw; it means CISA hasn't confirmed it.",
+    "learnMore": "/learn/how-fast/#kev"
+  },
+  {
+    "id": "epss",
+    "term": "EPSS",
+    "aliases": [
+      "Exploit Prediction Scoring System"
+    ],
+    "short": "A daily estimate from FIRST of how likely a CVE is to be exploited in the next 30 days, from 0 to 1.",
+    "long": "The Exploit Prediction Scoring System is a model run by FIRST, the same group behind {{term:cvss}}. It changes every day, so this site links to the live number instead of storing it.",
+    "learnMore": "/learn/how-fast/"
+  },
+  {
+    "id": "rce",
+    "term": "remote code execution",
+    "aliases": [
+      "RCE",
+      "arbitrary code execution"
+    ],
+    "short": "The attacker can make the target run their own commands or programs. Usually the worst outcome.",
+    "long": "With remote code execution, the attacker runs code with the permissions of the vulnerable program. If that program runs as root or administrator, they own the machine. What matters next is who can reach the program and what it's allowed to do.",
+    "learnMore": "/learn/what-does-the-attacker-get/#rce"
+  },
+  {
+    "id": "privilege-escalation",
+    "term": "privilege escalation",
+    "aliases": [
+      "PE",
+      "privesc",
+      "elevation of privilege"
+    ],
+    "short": "Someone who already has limited access, like a normal user account, gets more, like root or admin.",
+    "long": "Privilege escalation needs a foothold first, so on its own it's less urgent than {{term:rce}}. Attackers chain the two: get in through one flaw, then escalate with another.",
+    "learnMore": "/learn/what-does-the-attacker-get/#privilege-escalation"
+  },
+  {
+    "id": "info-disclosure",
+    "term": "information disclosure",
+    "aliases": [
+      "info disclosure",
+      "data leak"
+    ],
+    "short": "The attacker can read data they shouldn't, like files, memory, secrets or other people's records.",
+    "long": "How bad information disclosure is depends on what leaks. Leaked passwords, keys or session tokens can lead to a full takeover later.",
+    "learnMore": "/learn/what-does-the-attacker-get/#info-disclosure"
+  },
+  {
+    "id": "data-tampering",
+    "term": "data tampering",
+    "aliases": [],
+    "short": "The attacker can change data or settings they shouldn't, without necessarily running code.",
+    "long": "Data tampering hits integrity: records, files or configuration can be altered. Sometimes that's a step toward {{term:rce}} or {{term:auth-bypass}}.",
+    "learnMore": "/learn/what-does-the-attacker-get/#data-tampering"
+  },
+  {
+    "id": "dos",
+    "term": "denial of service",
+    "aliases": [
+      "DoS"
+    ],
+    "short": "The attacker can crash or freeze a service so legitimate users can't use it. Nothing is stolen, but things stop working.",
+    "long": "A denial-of-service flaw lets someone knock a service over, often with a single request or by using up a resource. Some fixes and workarounds trade one risk for another: a setting that blocks {{term:rce}} can make a denial of service easier.",
+    "learnMore": "/learn/what-does-the-attacker-get/#dos"
+  },
+  {
+    "id": "auth-bypass",
+    "term": "authentication bypass",
+    "aliases": [
+      "auth bypass"
+    ],
+    "short": "The attacker gets past a login or other identity check without valid credentials.",
+    "long": "With an authentication bypass, whatever the login was protecting is open to the attacker, with the permissions of whichever account they end up as.",
+    "learnMore": "/learn/what-does-the-attacker-get/#auth-bypass"
+  },
+  {
+    "id": "supply-chain-attack",
+    "term": "supply-chain attack",
+    "aliases": [
+      "supply chain attack",
+      "supply-chain compromise"
+    ],
+    "short": "Malicious code is slipped into software you trust, like a library or an update, before it reaches you.",
+    "long": "In a supply-chain attack the flaw is deliberate. The question isn't whether your code is buggy; it's whether you installed the poisoned version. Checking exact versions, build sources and a {{term:sbom}} is how you find out.",
+    "learnMore": "/learn/what-does-the-attacker-get/#supply-chain"
+  },
+  {
+    "id": "backdoor",
+    "term": "backdoor",
+    "aliases": [
+      "backdoored"
+    ],
+    "short": "Hidden code that lets a specific person get in, bypassing normal security.",
+    "long": "A backdoor is built on purpose, usually as part of a {{term:supply-chain-attack}}. Some backdoors only open for whoever holds a secret key, so other attackers can't use them. That limits who can get in, but it doesn't make the software safe to keep running.",
+    "learnMore": "/learn/what-does-the-attacker-get/"
+  },
+  {
+    "id": "exploit-maturity",
+    "term": "exploit maturity",
+    "aliases": [],
+    "short": "How far attacks have got: nothing public yet, working proof-of-concept code published, or confirmed real attacks.",
+    "long": "This site uses three levels: none known, {{term:poc|PoC public}}, and {{term:exploited-in-the-wild}}. Every CVE on the {{term:kev}} list is at the top level. Maturity can only go up over time, so check the date it was last reviewed.",
+    "learnMore": "/learn/how-fast/"
+  },
+  {
+    "id": "poc",
+    "term": "proof of concept",
+    "aliases": [
+      "PoC",
+      "PoC exploit"
+    ],
+    "short": "Published code or steps that show a flaw can be exploited. It lowers the bar for attackers.",
+    "long": "A public proof of concept means anyone can try the attack, not only skilled researchers. Be careful: fake PoCs that infect the person running them have been published for popular CVEs.",
+    "learnMore": "/learn/how-fast/#poc-public"
+  },
+  {
+    "id": "exploited-in-the-wild",
+    "term": "exploited in the wild",
+    "aliases": [
+      "in the wild",
+      "active exploitation",
+      "actively exploited"
+    ],
+    "short": "Real attackers have used the flaw against real systems, not just in a lab.",
+    "long": "Confirmed real-world attacks are the strongest sign that a flaw needs attention now. CISA's {{term:kev}} catalog is the usual public record of it.",
+    "learnMore": "/learn/how-fast/#exploited-in-the-wild"
+  },
+  {
+    "id": "zero-day",
+    "term": "zero-day",
+    "aliases": [
+      "0-day",
+      "zero day"
+    ],
+    "short": "A flaw that attackers know about and use before a fix is available.",
+    "long": "Zero-day means defenders had zero days of warning. Once a fix ships, it's an ordinary known flaw, but systems that haven't been updated stay just as exposed.",
+    "learnMore": "/learn/how-fast/"
+  },
+  {
+    "id": "ioc",
+    "term": "indicator of compromise",
+    "aliases": [
+      "IoC",
+      "indicators of compromise"
+    ],
+    "short": "A clue that an attack may already have happened, like a strange log line, an unknown process or an unexpected outbound connection.",
+    "long": "Indicators of compromise help you answer \"Am I already compromised?\" Finding one is a reason to investigate further, not proof. Not finding any doesn't prove you're clean, because careful attackers clean up after themselves.",
+    "learnMore": "/learn/already-compromised/"
+  },
+  {
+    "id": "unauthenticated",
+    "term": "unauthenticated",
+    "aliases": [
+      "pre-auth",
+      "pre-authentication",
+      "without logging in"
+    ],
+    "short": "The attacker doesn't need an account or password. Anyone who can reach the service can try.",
+    "long": "An unauthenticated flaw in a service that is {{term:internet-facing}} can be attacked by anyone on the internet. The same flaw behind a VPN or a firewall allowlist is a much smaller problem.",
+    "learnMore": "/learn/who-can-reach-it/#unauthenticated-remote"
+  },
+  {
+    "id": "internet-facing",
+    "term": "internet-facing",
+    "aliases": [
+      "internet-exposed",
+      "exposed to the internet"
+    ],
+    "short": "Reachable directly from the public internet, not only from inside your network.",
+    "long": "Whether something is internet-facing is often the single biggest factor in how urgent a network flaw is. A firewall, a VPN or an IP allowlist in front of a service changes who can reach it.",
+    "learnMore": "/learn/who-can-reach-it/"
+  },
+  {
+    "id": "mitigation",
+    "term": "mitigation",
+    "aliases": [
+      "workaround"
+    ],
+    "short": "A change that blocks or reduces an attack without installing the fix, like a configuration setting. Usually temporary.",
+    "long": "Mitigations buy time when you can't update yet. They often have trade-offs, and they're easy to forget, so updating is still the goal.",
+    "learnMore": null
+  },
+  {
+    "id": "vendor-advisory",
+    "term": "vendor advisory",
+    "aliases": [
+      "security advisory"
+    ],
+    "short": "The official notice from the maker of the software: what's affected, what's fixed, and what to do.",
+    "long": "When a vendor advisory and this site disagree, follow the vendor. Linux distributions publish their own advisories too, because they often patch older versions instead of shipping the newest release.",
+    "learnMore": "/learn/headline-vs-reality/"
+  },
+  {
+    "id": "race-condition",
+    "term": "race condition",
+    "aliases": [],
+    "short": "A bug where the result depends on the exact timing of two things happening at once. Attackers exploit it by trying until the timing lines up.",
+    "long": "Race conditions are often hard to exploit, so their {{term:attack-complexity}} is High. Hard isn't impossible: an attacker can keep trying for hours or days.",
+    "learnMore": null
+  },
+  {
+    "id": "aslr",
+    "term": "ASLR",
+    "aliases": [
+      "address space layout randomization"
+    ],
+    "short": "A defense that loads programs at random memory addresses, so attackers have to guess where things are.",
+    "long": "Address space layout randomization doesn't fix bugs, but it makes many memory-corruption attacks slower or less reliable. 64-bit systems have more room to randomize than 32-bit ones, so the same flaw can be harder to exploit there.",
+    "learnMore": null
+  },
+  {
+    "id": "glibc",
+    "term": "glibc",
+    "aliases": [
+      "GNU C Library"
+    ],
+    "short": "The standard C library on most Linux distributions, like Debian, Ubuntu, Fedora and RHEL. Alpine Linux uses musl instead.",
+    "long": "Almost every program on a typical Linux system calls into its C library. Some flaws only work with a particular C library's behavior, so whether a system uses glibc or musl can decide whether it's affected.",
+    "learnMore": null
+  },
+  {
+    "id": "sshd",
+    "term": "sshd",
+    "aliases": [
+      "SSH server",
+      "OpenSSH server"
+    ],
+    "short": "The program that accepts incoming SSH connections so people can log in remotely. On most Linux systems it's OpenSSH's sshd.",
+    "long": "If a machine accepts SSH logins, it runs an SSH server, usually on port 22. Having the `ssh` client installed is different: the client makes outgoing connections and doesn't accept incoming ones.",
+    "learnMore": null
+  },
+  {
+    "id": "jndi",
+    "term": "JNDI",
+    "aliases": [
+      "Java Naming and Directory Interface"
+    ],
+    "short": "A Java feature for looking things up in directory services such as LDAP. It can fetch and load remote objects, which is what Log4Shell abused.",
+    "long": "The Java Naming and Directory Interface lets a Java program ask a directory server, often over {{term:ldap}}, for an object by name. When an attacker controls the name, they can point the program at their own server.",
+    "learnMore": null
+  },
+  {
+    "id": "ldap",
+    "term": "LDAP",
+    "aliases": [
+      "Lightweight Directory Access Protocol"
+    ],
+    "short": "A protocol for directory services, like company user lists. It's normally used inside a network, rarely out to the internet.",
+    "long": "Because LDAP traffic to the internet is unusual, an outbound LDAP connection from a server can be a sign something is wrong, for example a {{term:jndi}} lookup triggered by an attacker.",
+    "learnMore": null
+  },
+  {
+    "id": "sbom",
+    "term": "SBOM",
+    "aliases": [
+      "software bill of materials"
+    ],
+    "short": "A list of every component and library inside a piece of software, with versions.",
+    "long": "A software bill of materials helps you answer \"do we run this library anywhere?\", including {{term:transitive-dependency|libraries pulled in by other libraries}}. Not every vendor publishes one.",
+    "learnMore": null
+  },
+  {
+    "id": "transitive-dependency",
+    "term": "transitive dependency",
+    "aliases": [
+      "indirect dependency",
+      "bundled dependency"
+    ],
+    "short": "A library you didn't choose directly, pulled in by another library or bundled inside a product you run.",
+    "long": "You can be affected by a flaw in a library you've never heard of because something you use depends on it. That's why checking only your own code or package list can miss it; an {{term:sbom}} or a file scan finds more.",
+    "learnMore": null
+  }
+]

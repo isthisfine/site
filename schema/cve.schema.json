@@ -1,0 +1,352 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "isthisfine.com CVE record (schemaVersion 1)",
+  "description": "Source record in data/cves/<CVE-ID>.json. See schema/README.md for the condition grammar, mini-markup and the cross-record rules that schema/validate.mjs adds on top of this file. String fields carry an `x-text` annotation: `markup` fields may use the mini-markup (README §3); `plain` fields render literally.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion", "id", "status", "title", "summary", "affected", "official", "kev",
+    "epssUrl", "assessment", "detection", "questions", "verdictRules", "remediation",
+    "agentPrompt", "references", "history"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "$ref": "#/$defs/cveId" },
+    "status": { "enum": ["draft", "published", "retracted"] },
+    "tradeName": { "$ref": "#/$defs/plain", "maxLength": 40 },
+    "aliases": {
+      "type": "array", "uniqueItems": true, "maxItems": 10,
+      "items": { "$ref": "#/$defs/plain", "maxLength": 60 }
+    },
+    "title": { "$ref": "#/$defs/plain", "maxLength": 140 },
+    "summary": { "$ref": "#/$defs/markup", "maxLength": 1200 },
+
+    "affected": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["vendor", "product", "versions", "fixedIn"],
+        "properties": {
+          "vendor": { "$ref": "#/$defs/plain", "maxLength": 80 },
+          "product": { "$ref": "#/$defs/plain", "maxLength": 80 },
+          "versions": { "$ref": "#/$defs/plain", "maxLength": 300 },
+          "fixedIn": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/plain", "maxLength": 80 } },
+          "notes": { "$ref": "#/$defs/markup", "maxLength": 600 }
+        }
+      }
+    },
+
+    "official": {
+      "type": "object", "additionalProperties": false,
+      "required": ["cvss", "cwe", "publishedAt", "description"],
+      "properties": {
+        "cvss": {
+          "type": "object", "additionalProperties": false,
+          "required": ["version", "baseScore", "vector", "source", "sourceName"],
+          "properties": {
+            "version": { "enum": ["3.1", "4.0"] },
+            "baseScore": { "type": "number", "minimum": 0, "maximum": 10, "multipleOf": 0.1 },
+            "vector": { "type": "string", "pattern": "^CVSS:(3\\.1|4\\.0)(/[A-Za-z]+:[A-Za-z]+)+$" },
+            "source": { "enum": ["nvd", "cna"] },
+            "sourceName": { "$ref": "#/$defs/plain", "maxLength": 80 }
+          }
+        },
+        "cwe": {
+          "type": "array", "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^(CWE-[0-9]+|NVD-CWE-Other|NVD-CWE-noinfo)$" }
+        },
+        "publishedAt": { "$ref": "#/$defs/date" },
+        "description": { "$ref": "#/$defs/plain", "maxLength": 4000 }
+      }
+    },
+
+    "kev": {
+      "type": "object", "additionalProperties": false,
+      "required": ["listed", "dateAdded", "checkedAt"],
+      "properties": {
+        "listed": { "type": "boolean" },
+        "dateAdded": { "oneOf": [{ "$ref": "#/$defs/date" }, { "type": "null" }] },
+        "checkedAt": { "$ref": "#/$defs/date" }
+      }
+    },
+
+    "epssUrl": { "type": "string", "pattern": "^https://api\\.first\\.org/data/v1/epss\\?cve=CVE-[0-9]{4}-[0-9]{4,}$" },
+
+    "assessment": {
+      "type": "object", "additionalProperties": false,
+      "required": ["headline", "reality", "takeaway", "impact", "access", "userInteraction", "timeToExploit", "exploitMaturity"],
+      "properties": {
+        "headline": { "$ref": "#/$defs/markup", "maxLength": 400 },
+        "takeaway": { "$ref": "#/$defs/plain", "maxLength": 120, "$comment": "The site's one-line take (list cards, meta description). Plain text, no mini-markup characters at all; restates reality, adds no new facts (README §4)." },
+        "reality": { "$ref": "#/$defs/markup", "maxLength": 3000, "x-cite": "paragraph" },
+        "impact": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": { "enum": ["rce", "privilege-escalation", "info-disclosure", "data-tampering", "dos", "auth-bypass", "supply-chain"] }
+        },
+        "access": { "enum": ["unauthenticated-remote", "authenticated-remote", "adjacent-network", "local-account", "physical"] },
+        "userInteraction": { "type": "boolean" },
+        "timeToExploit": {
+          "type": "object", "additionalProperties": false,
+          "required": ["bucket", "explanation"],
+          "properties": {
+            "bucket": { "enum": ["minutes", "hours", "days", "weeks-plus"] },
+            "explanation": { "$ref": "#/$defs/markup", "maxLength": 1200, "x-cite": "paragraph" }
+          }
+        },
+        "exploitMaturity": { "enum": ["none-known", "poc-public", "exploited-in-the-wild"] }
+      }
+    },
+
+    "detection": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "sign", "howWouldIKnow", "agentHint"],
+        "properties": {
+          "id": { "$ref": "#/$defs/slug" },
+          "sign": { "$ref": "#/$defs/markup", "maxLength": 400 },
+          "howWouldIKnow": { "$ref": "#/$defs/markup", "maxLength": 1200 },
+          "agentHint": { "$ref": "#/$defs/plain", "maxLength": 200 }
+        }
+      }
+    },
+
+    "questions": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "prompt", "options", "howWouldIKnow", "agentHint", "showIf"],
+        "properties": {
+          "id": { "$ref": "#/$defs/questionId" },
+          "prompt": { "$ref": "#/$defs/markup", "maxLength": 300 },
+          "options": {
+            "type": "array", "minItems": 2, "maxItems": 8,
+            "items": {
+              "type": "object", "additionalProperties": false,
+              "required": ["value", "label"],
+              "properties": {
+                "value": { "$ref": "#/$defs/slug" },
+                "label": { "$ref": "#/$defs/plain", "maxLength": 120 }
+              }
+            }
+          },
+          "allowUnknown": { "type": "boolean" },
+          "howWouldIKnow": { "$ref": "#/$defs/markup", "maxLength": 1500 },
+          "agentHint": { "$ref": "#/$defs/plain", "maxLength": 160 },
+          "showIf": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/condition" }] }
+        }
+      }
+    },
+
+    "verdictRules": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["when", "verdict", "message"],
+        "properties": {
+          "when": { "$ref": "#/$defs/condition" },
+          "verdict": { "$ref": "#/$defs/verdict" },
+          "message": { "$ref": "#/$defs/markup", "maxLength": 800 },
+          "actions": {
+            "type": "array", "uniqueItems": true,
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object", "additionalProperties": false, "required": ["type", "ref"],
+                  "properties": { "type": { "const": "update" }, "ref": { "type": "integer", "minimum": 0 } }
+                },
+                {
+                  "type": "object", "additionalProperties": false, "required": ["type", "ref"],
+                  "properties": { "type": { "const": "mitigation" }, "ref": { "$ref": "#/$defs/slug" } }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+
+    "remediation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["updates", "mitigations"],
+      "properties": {
+        "updates": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["product", "target"],
+            "properties": {
+              "product": { "$ref": "#/$defs/plain", "maxLength": 80 },
+              "target": { "$ref": "#/$defs/plain", "maxLength": 160 },
+              "notes": { "$ref": "#/$defs/markup", "maxLength": 800 }
+            }
+          }
+        },
+        "mitigations": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["id", "text"],
+            "properties": {
+              "id": { "$ref": "#/$defs/slug" },
+              "text": { "$ref": "#/$defs/markup", "maxLength": 800 }
+            }
+          }
+        }
+      }
+    },
+
+    "agentPrompt": {
+      "type": "object", "additionalProperties": false,
+      "required": ["lookFor"],
+      "properties": {
+        "lookFor": {
+          "type": "array", "minItems": 1, "maxItems": 10, "uniqueItems": true,
+          "items": { "$ref": "#/$defs/plain", "maxLength": 100 }
+        },
+        "text": { "type": "string", "x-text": "plain", "$comment": "Derived by the generator. Omit in source; if present it must equal the derived text." }
+      }
+    },
+
+    "references": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "kind", "title", "url"],
+        "properties": {
+          "id": { "$ref": "#/$defs/slug" },
+          "kind": { "enum": ["nvd", "cve", "cna", "vendor", "cisa", "distro", "research", "news", "other"] },
+          "title": { "$ref": "#/$defs/plain", "maxLength": 200 },
+          "url": { "type": "string", "pattern": "^https://[^\\s]+$", "maxLength": 500 }
+        }
+      }
+    },
+
+    "history": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["at", "by", "action", "summary", "fields"],
+        "properties": {
+          "at": { "$ref": "#/$defs/dateTime" },
+          "by": { "$ref": "#/$defs/slug" },
+          "action": { "enum": ["drafted", "updated", "reviewed", "published", "retracted"] },
+          "summary": { "$ref": "#/$defs/plain", "maxLength": 400 },
+          "fields": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^(\\*|[A-Za-z][A-Za-z0-9]*(\\.[A-Za-z][A-Za-z0-9]*)*)$" } },
+          "aiSuggested": { "type": "boolean" }
+        }
+      }
+    },
+
+    "fun": {
+      "type": "object", "additionalProperties": false,
+      "required": ["lameNameScore", "roast"],
+      "properties": {
+        "lameNameScore": { "type": "integer", "minimum": 1, "maximum": 5 },
+        "roast": { "$ref": "#/$defs/plain", "maxLength": 160 },
+        "stickers": {
+          "type": "array", "uniqueItems": true,
+          "items": { "enum": ["has-logo", "has-website", "named-before-details", "has-merch", "is-a-pun"] }
+        }
+      }
+    },
+
+    "testCases": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["answers", "expect"],
+        "properties": {
+          "answers": {
+            "type": "object",
+            "propertyNames": { "$ref": "#/$defs/questionId" },
+            "additionalProperties": { "$ref": "#/$defs/answerValue" }
+          },
+          "expect": { "$ref": "#/$defs/verdict" },
+          "note": { "$ref": "#/$defs/plain", "maxLength": 300 }
+        }
+      }
+    },
+
+    "reviewers": {
+      "$comment": "Published JSON only (README §5.3): display data for every reviewer id in history, so the page needs no second fetch. Never in source files.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/slug" },
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false,
+        "required": ["displayName", "kind", "avatar", "linkedinUrl", "gravatarUrl", "page"],
+        "properties": {
+          "displayName": { "$ref": "#/$defs/plain", "maxLength": 80 },
+          "kind": { "enum": ["human", "ai"] },
+          "avatar": { "oneOf": [{ "type": "string", "pattern": "^assets/reviewers/[a-z0-9]+(-[a-z0-9]+)*\\.jpg$" }, { "type": "null" }] },
+          "linkedinUrl": { "oneOf": [{ "type": "string", "pattern": "^https://www\\.linkedin\\.com/in/[A-Za-z0-9_%-]+/?$" }, { "type": "null" }] },
+          "gravatarUrl": { "oneOf": [{ "type": "string", "pattern": "^https://gravatar\\.com/[A-Za-z0-9._-]+$" }, { "type": "null" }] },
+          "page": { "type": "string", "pattern": "^/reviewers/#[a-z0-9]+(-[a-z0-9]+)*$" }
+        }
+      }
+    },
+
+    "review": {
+      "$comment": "Derived by the generator into published JSON. Omit in source; if present it must equal the derived block (README §5).",
+      "type": "object", "additionalProperties": false,
+      "required": ["draftedBy", "reviewedBy", "publishedBy", "publishedAt", "lastUpdatedBy", "lastUpdatedAt", "lastReviewedBy", "lastReviewedAt", "staleAfterDays", "selfReviewed"],
+      "properties": {
+        "draftedBy": { "$ref": "#/$defs/slug" },
+        "reviewedBy": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/slug" } },
+        "publishedBy": { "oneOf": [{ "$ref": "#/$defs/slug" }, { "type": "null" }] },
+        "publishedAt": { "oneOf": [{ "$ref": "#/$defs/dateTime" }, { "type": "null" }] },
+        "lastUpdatedBy": { "$ref": "#/$defs/slug" },
+        "lastUpdatedAt": { "$ref": "#/$defs/dateTime" },
+        "lastReviewedBy": { "oneOf": [{ "$ref": "#/$defs/slug" }, { "type": "null" }] },
+        "lastReviewedAt": { "oneOf": [{ "$ref": "#/$defs/dateTime" }, { "type": "null" }] },
+        "staleAfterDays": { "const": 90 },
+        "selfReviewed": { "type": "boolean" }
+      }
+    }
+  },
+
+  "$defs": {
+    "cveId": { "type": "string", "pattern": "^CVE-[0-9]{4}-[0-9]{4,}$" },
+    "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 48 },
+    "questionId": { "type": "string", "pattern": "^q-[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 48 },
+    "answerValue": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 48, "$comment": "An option value, or the engine-added `unknown`." },
+    "verdict": { "enum": ["fine", "remediate", "likely-affected", "not-enough-info"] },
+    "date": { "type": "string", "format": "date" },
+    "dateTime": { "type": "string", "format": "date-time" },
+    "plain": { "type": "string", "minLength": 1, "x-text": "plain" },
+    "markup": { "type": "string", "minLength": 1, "x-text": "markup" },
+    "condition": {
+      "$comment": "Condition grammar, README §2.",
+      "oneOf": [
+        { "const": "always" },
+        {
+          "type": "object", "additionalProperties": false, "required": ["q", "is"],
+          "properties": { "q": { "$ref": "#/$defs/questionId" }, "is": { "$ref": "#/$defs/answerValue" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["q", "in"],
+          "properties": {
+            "q": { "$ref": "#/$defs/questionId" },
+            "in": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/answerValue" } }
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["answered"],
+          "properties": { "answered": { "$ref": "#/$defs/questionId" } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["all"],
+          "properties": { "all": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/condition" } } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["any"],
+          "properties": { "any": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/condition" } } }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["not"],
+          "properties": { "not": { "$ref": "#/$defs/condition" } }
+        }
+      ]
+    }
+  }
+}

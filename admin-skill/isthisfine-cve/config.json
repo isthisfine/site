@@ -1,0 +1,6 @@
+{
+  "requireSecondReviewer": false,
+  "minOfficialScore": 7.5,
+  "browse": { "nvdDays": 7, "kevDays": 30, "pageSize": 20 },
+  "staleAfterDays": 90
+}

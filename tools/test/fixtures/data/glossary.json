@@ -1,0 +1,3 @@
+[
+  { "id": "rce", "term": "RCE", "aliases": ["remote code execution"], "short": "Running code on someone else's machine.", "long": "Remote code execution.", "learnMore": null }
+]

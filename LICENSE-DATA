@@ -1,0 +1,19 @@
+Data license
+
+Copyright (c) 2026 isthisfine.com contributors
+
+The isthisfine.com data is licensed under the Creative Commons Attribution
+4.0 International License (CC BY 4.0). This covers the CVE records, glossary
+and reviewer list in data/, and everything generated from them under site/:
+/cves/ (JSON and per-CVE feeds), /glossary.json, /feed.xml.
+
+Credit "isthisfine.com" and link to the record you used.
+
+Full legal code: https://creativecommons.org/licenses/by/4.0/legalcode
+Summary:         https://creativecommons.org/licenses/by/4.0/
+
+Facts, quotations and material from cited sources keep their own terms; this
+license covers the isthisfine.com writing and structure only.
+
+All other files in this repository (code, tools, tests, schemas, site HTML,
+CSS and JavaScript) are under the MIT License in LICENSE.

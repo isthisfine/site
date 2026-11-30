@@ -1,0 +1,22 @@
+{
+  "name": "isthisfine-tooling",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Dev tooling for isthisfine.com. Nothing in this package is ever served to the browser; site/ is plain static files.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "node tools/check.mjs",
+    "test:e2e": "playwright test",
+    "generate": "node tools/generate.mjs",
+    "preview": "node tools/preview.mjs",
+    "serve": "node tools/serve.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@playwright/test": "1.65.1"
+  }
+}

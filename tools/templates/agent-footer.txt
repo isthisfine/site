@@ -1,0 +1,1 @@
+Use only read-only checks. Show each command and wait for my OK before running it. Never change configuration, install, update or apply mitigations unless I explicitly ask. Report findings mapped to the question ids above so I can enter them on isthisfine.com. Full details: {jsonUrl}

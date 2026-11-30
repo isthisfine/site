@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "isthisfine.com reviewers",
+  "description": "data/reviewers.json. Public profile data only: no email, bio, job title or location fields exist, by design (PLAN.md §8.6). See schema/README.md §7 for the extra rules.",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["id", "kind", "displayName", "linkedinUrl", "gravatarUrl", "avatar", "profileSource", "refreshedAt"],
+    "properties": {
+      "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 40 },
+      "kind": { "enum": ["human", "ai"] },
+      "displayName": { "type": "string", "minLength": 1, "maxLength": 80, "x-text": "plain" },
+      "linkedinUrl": {
+        "oneOf": [
+          { "type": "string", "pattern": "^https://www\\.linkedin\\.com/in/[A-Za-z0-9_%-]+/?$" },
+          { "type": "null" }
+        ]
+      },
+      "gravatarUrl": {
+        "oneOf": [
+          { "type": "string", "pattern": "^https://gravatar\\.com/[A-Za-z0-9._-]+$" },
+          { "type": "null" }
+        ]
+      },
+      "avatar": {
+        "oneOf": [
+          { "type": "string", "pattern": "^assets/reviewers/[a-z0-9]+(-[a-z0-9]+)*\\.jpg$" },
+          { "type": "null" }
+        ]
+      },
+      "profileSource": { "enum": ["gravatar", "manual"] },
+      "refreshedAt": { "type": "string", "format": "date-time" }
+    }
+  }
+}

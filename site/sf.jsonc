@@ -1,0 +1,10 @@
+{
+  "$schema": "https://spacefast.com/schemas/sf.json",
+  // No platform-managed script injection on any page (PLAN.md §2 rules 3 and 4).
+  // Both keys from the config reference: "Injection is on unless enabled is false
+  // or disable_all_injection is true." This also turns Spacefast Comments off.
+  "superpowers": {
+    "enabled": false,
+    "disable_all_injection": true
+  }
+}

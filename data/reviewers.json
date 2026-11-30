@@ -1,0 +1,12 @@
+[
+  {
+    "id": "claude",
+    "kind": "ai",
+    "displayName": "Claude (AI agent team)",
+    "linkedinUrl": null,
+    "gravatarUrl": null,
+    "avatar": null,
+    "profileSource": "manual",
+    "refreshedAt": "2026-11-24T00:00:00Z"
+  }
+]

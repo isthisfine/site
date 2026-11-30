@@ -1,0 +1,32 @@
+Goals:
+	Step through guide of severe CVE’s (7.5+)
+		-User is asked a series of questions that help them understand the scope and impact of a CVE In their environment.
+		-Question list is not strictly sequential, all basic questions are presented at once in the UI, subsequent questions appear below basic questions
+			All questions have a “how would I know” with explanation and an agentic prompt to get AI agent to evaluate.  Example:  CVE is Linux kernel < 6.11 so this might direct user to run “uname -r”
+		-Generates an end-point stating either:
+			User is fine and CVE is not applicable
+			User should remediate with:
+				Software update to recommended version (listed)
+				Mitigation (firewall rule? etc..)
+		-User can sign up for updates on a CVE that send emails. 
+		-All CVE’s are made available to agentic workflows with a built-in prompt for agents to pull CVE details from the site. 
+	Education of users on methodology for thinking of security vulnerabilities. 
+		-Understanding threat horizon
+		-CVE listing should clearly indicate type of CVE:
+			RCE
+			DOS
+			Data Exfil
+			Privilege escalation
+			Etc...	
+		-CVE listing should clearly indicate if this can be attacked by unauthenticated users or if it’s a PE that requires a valid user account.
+		-Timelines for attack.  eg: Can this ben run quickly, or would it take an attacker weeks
+		-How can I detect an existing compromise? 
+
+Structure:
+	Page is mostly static.  No backend to attack
+	CVE’s are loaded on page by pulling static .json files and digesting them on the browser front-end
+	New CVE’s are created by agentic skill.  Skill isn’t there to actually provide threat intelligence simply to aid in taking human insight and correctly formatting for presentation on the site. 
+	Jargon is dynamically linked to pop-up glossary terms
+	Each CVE should allow you to expand an agent overview that yields a prompt for an AI agent to walk the user through finding out if the CVE applies on their own infrastructure.  The prompt should be as concise as possible while containing enough information for their agent to step them through (so the prompt should contain what the agent should look for but not explicitly HOW it should guide the user to look for it)
+	Make sure that you can update the records because a lot of CVE / CVSS records / evals are barebones despite panic-inducing headlines.
+	The back-end should consist of a claude skill that an administrator can import.  It will walk the administrator through answering a set of questions used to complete the required parts of the skill to create a new website entry.  The skill will then build the website update json and send it to the spacefast page. 
