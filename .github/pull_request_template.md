@@ -18,6 +18,6 @@
 
 - [ ] Made with the workflow in `contribute/` (or the same steps by hand)
 - [ ] `npm run generate` and `npm run check` pass
-- [ ] Only `data/`, my avatar in `site/assets/reviewers/`, and generated `site/` files changed
+- [ ] `node tools/itf/itf.mjs scope` says the branch is in scope (anything else gets this pull request closed automatically)
 - [ ] The record is a draft: an admin publishes it during review
 - [ ] "Allow edits by maintainers" is on

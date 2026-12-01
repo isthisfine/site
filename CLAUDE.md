@@ -22,7 +22,7 @@ A calm, static site that helps people work out whether a severe CVE (official CV
 - `data/` holds the source of truth (CVE drafts and published records, glossary, reviewers). It is not published.
 - `site/` is exactly what's published to Spacefast space `is-this-fine` (team `tyler-team-2`, domain isthisfine.com), built from `main` of github.com/isthisfine/site. Don't touch `site/.spacefast/`.
 - `tools/` holds the generator and dev scripts (`tools/itf/` is the CVE helper); `schema/` the JSON Schemas and validator; `tests/` the unit and e2e tests.
-- `contribute/` and `admin/` are the two agent workflows (`AGENTS.md` in each, any LLM; `CLAUDE.md` imports it). Contributors draft records and open pull requests; admins review, publish and merge (PLAN.md §8).
+- `contribute/` and `admin/` are the two agent workflows (`AGENTS.md` in each, any LLM; `CLAUDE.md` imports it). Contributors draft records and open pull requests; admins review, publish and merge (PLAN.md §8). A contribution may change only a short list of files (PLAN.md §8.7, `tools/itf/lib/scope.mjs`), and `itf pr-check --reject` closes any pull request that changes anything else. `admin/`, `tools/itf/` and `.github/` are code-owned by the owner.
 
 ## Commands
 `npm run check` (fast gates; required before a task can be marked done) · `npm run test:e2e` · `npm run generate` · `npm run preview` · `npm run serve`
