@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // itf: the isthisfine CVE helper. contribute/AGENTS.md (contributors) and admin/AGENTS.md (admins)
 // say when to use each command. Network calls are read-only GETs to NVD, CISA KEV, FIRST EPSS and
-// Gravatar. This script never runs the Spacefast CLI or git.
+// Gravatar. This script never runs the Spacefast CLI. `scope` and `pr-check` run read-only git (fetch,
+// diff, cat-file) and gh; `pr-check --reject` closes a pull request that fails the check.
 //
 //   node tools/itf/itf.mjs <command> [args] [--json] [--root PATH]
 //   The repo is --root (alias --repo) or the nearest clone at or above the current directory,
@@ -28,6 +29,10 @@
 //   register [--linkedin URL] [--gravatar URL] [--name NAME]
 //   set-name <NAME>                change your saved display name (LinkedIn-only reviewers)
 //   refresh-reviewers              re-fetch every Gravatar name and avatar; writes only changes (admin/ only)
+//   scope                          check this branch (and uncommitted files) against the files a
+//                                  contribution may change; anything else gets a pull request closed
+//   pr-check <N> [--reject]        check pull request N the same way, from an up-to-date main
+//                                  (admin/ only); --reject closes it, with a comment, if it fails
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -40,6 +45,8 @@ import { appendHistory, changedFields, makeEntry, secondReviewerProblem, stamp }
 import { orderKeys, scaffold, todos } from './lib/record.mjs';
 import { changeLinks } from './lib/exploit.mjs';
 import { lookupGravatar, refreshReviewers, registerReviewer } from './lib/reviewers.mjs';
+import { DEFAULT_LIMITS, allowedLabels, checkScope, rejectionComment } from './lib/scope.mjs';
+import { commitChanges, commitReader, gh, git, run, tryGit, worktreeChanges, worktreeReader } from './lib/git.mjs';
 import { IDENTITY_FILE, importRepo, itfConfig, listRecords, paths, readIdentity, readJson, repoRoot, validateRecord, workDir, workflowOf, writeIdentity, writeJson } from './lib/repo.mjs';
 
 const CVE_RE = /^CVE-\d{4}-\d{4,}$/;
@@ -433,6 +440,77 @@ export async function main(argv = process.argv.slice(2)) {
         for (const w of res.warnings) console.log(`warning: ${w}`);
       });
       return 0;
+    }
+
+    case 'scope': {
+      const cfg = itfConfig();
+      const remote = tryGit(root, ['remote', 'get-url', 'upstream']) !== null ? 'upstream' : 'origin';
+      const url = tryGit(root, ['remote', 'get-url', remote]) ?? '';
+      const fetched = run('git', ['fetch', '--quiet', remote, 'main'], { cwd: root }).status === 0;
+      const mb = tryGit(root, ['merge-base', `${remote}/main`, 'HEAD']);
+      if (!mb) throw new UsageError(`Can't find ${remote}/main. Is "${remote}" the isthisfine/site repo?`);
+      const res = checkScope({ changes: worktreeChanges(root, mb), readBase: commitReader(root, mb), readHead: worktreeReader(root), adminIds: cfg.adminReviewerIds ?? [], limits: { ...DEFAULT_LIMITS, ...cfg.contributionLimits } });
+      const extra = [];
+      if (!url.includes(cfg.repo)) extra.push(`"${remote}" is ${url || 'not set'}, not ${cfg.repo}: compared against it anyway.`);
+      if (!fetched) extra.push(`Couldn't fetch ${remote}/main; compared against the copy you already have.`);
+      print(json, { ok: !res.violations.length, base: `${remote}/main`, ...res, notes: [...res.notes, ...extra], allowed: allowedLabels() }, () => {
+        if (!res.violations.length) console.log(`In scope: this branch only changes files a contribution may change (compared with ${remote}/main).`);
+        else {
+          console.log(`OUT OF SCOPE. A pull request with these changes is closed automatically:\n${res.violations.map((v) => `  - ${v}`).join('\n')}`);
+          console.log(`A contribution may change only:\n${allowedLabels().map((l) => `  - ${l}`).join('\n')}`);
+        }
+        for (const n of [...res.notes, ...extra]) console.log(`note: ${n}`);
+      });
+      return res.violations.length ? 1 : 0;
+    }
+
+    case 'pr-check': {
+      needAdminWorkflow(root, 'pr-check');
+      const cfg = itfConfig();
+      const n = String(rest[0] ?? '');
+      if (!/^\d+$/.test(n)) throw new UsageError('Usage: pr-check <pull request number> [--reject]');
+      // The check must run from trusted code: an up-to-date main, never the pull request's own checkout.
+      if (tryGit(root, ['branch', '--show-current']) !== 'main') throw new UsageError('Run pr-check on main (git switch main), so the pull request can\'t change the check itself.');
+      if (git(root, ['status', '--porcelain'])) throw new UsageError('Run pr-check from a clean tree on main.');
+      git(root, ['fetch', '--quiet', 'origin', 'main']);
+      if (git(root, ['rev-parse', 'HEAD']) !== git(root, ['rev-parse', 'origin/main'])) throw new UsageError('main is not the same as origin/main. Run git pull (or reset to origin/main), then pr-check again.');
+      const pr = JSON.parse(gh(['pr', 'view', n, '--repo', cfg.repo, '--json', 'number,state,baseRefName,headRefOid,author,title,url,isCrossRepository,maintainerCanModify']));
+      if (pr.state !== 'OPEN') throw new UsageError(`Pull request #${n} is ${pr.state.toLowerCase()}.`);
+      git(root, ['fetch', '--quiet', 'origin', `refs/pull/${n}/head`]);
+      const sha = git(root, ['rev-parse', 'FETCH_HEAD']);
+      if (sha !== pr.headRefOid) throw new UsageError(`Pull request #${n} changed while it was being fetched. Run pr-check again.`);
+      const mb = git(root, ['merge-base', 'origin/main', sha]);
+      const me = readIdentity()?.reviewerId;
+      const res = checkScope({ changes: commitChanges(root, mb, sha), readBase: commitReader(root, mb), readHead: commitReader(root, sha), adminIds: [...(cfg.adminReviewerIds ?? []), ...(me ? [me] : [])], limits: { ...DEFAULT_LIMITS, ...cfg.contributionLimits } });
+      if (pr.baseRefName !== 'main') res.violations.unshift(`targets "${pr.baseRefName}", not main`);
+      const files = commitChanges(root, mb, sha).map((c) => `${c.status} ${c.path}`);
+      let closed = false;
+      let skippedClose = null;
+      if (res.violations.length && flags.reject) {
+        const perm = run('gh', ['api', `repos/${cfg.repo}/collaborators/${pr.author.login}/permission`, '--jq', '.permission']);
+        if (perm.status === 0 && ['admin', 'maintain', 'write'].includes(perm.stdout.trim())) skippedClose = `${pr.author.login} has ${perm.stdout.trim()} access, so this isn't an outside contribution: not closed. Review it as a code change.`;
+        else {
+          gh(['pr', 'close', n, '--repo', cfg.repo, '--comment', rejectionComment(res.violations)]);
+          closed = true;
+        }
+      }
+      const out = { pr: { number: pr.number, title: pr.title, url: pr.url, author: pr.author.login, headSha: sha, maintainerCanModify: pr.maintainerCanModify }, ok: !res.violations.length, closed, files, ...res, ...(skippedClose ? { skippedClose } : {}) };
+      print(json, out, () => {
+        console.log(`#${pr.number} "${pr.title}" by ${pr.author.login}, head ${sha.slice(0, 12)}`);
+        console.log(files.map((f) => `  ${f}`).join('\n') || '  (no file changes)');
+        if (!res.violations.length) {
+          console.log(`PASS: only allowed files, plain files, history appended by ${res.authors.join(', ') || 'nobody'}${res.newReviewers.length ? `, new reviewer ${res.newReviewers.join(', ')}` : ''}.`);
+          console.log(`Next: gh pr checkout ${n} --repo ${cfg.repo}, then confirm git rev-parse HEAD is ${sha}. Merge later with --match-head-commit.`);
+          if (!pr.maintainerCanModify) console.log('note: "Allow edits by maintainers" is off, so the publish commit can\'t go on this pull request.');
+        } else {
+          console.log(`REJECT:\n${res.violations.map((v) => `  - ${v}`).join('\n')}`);
+          if (closed) console.log(`Closed #${n} with a comment listing these.`);
+          else if (skippedClose) console.log(skippedClose);
+          else console.log('Not closed (run with --reject to close it).');
+        }
+        for (const x of res.notes) console.log(`note: ${x}`);
+      });
+      return res.violations.length ? 1 : 0;
     }
 
     default:

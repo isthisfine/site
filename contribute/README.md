@@ -22,6 +22,7 @@ Then start your coding agent in this folder (Claude Code, Codex, Gemini CLI, Cur
 
 - **Your judgment, cited.** Every factual claim cites a source. Anything that can't be sourced is marked unknown.
 - **No exploit code.** Records never link to proof-of-concept or exploit code, only to write-ups that report it exists.
+- **One CVE, a few known files.** A pull request may change only the CVE record, your reviewer entry and avatar (first time), and the files the generator writes for that record. Anything else, such as site code, design, docs or tools, gets the pull request **closed automatically**. Open an issue for those instead. `node ../tools/itf/itf.mjs scope` checks your branch before you push.
 - **Drafts, then review.** Your record arrives as a draft. An admin reviews it, may ask for changes, and publishes it under their name as reviewer. The site credits you as the drafter.
 - **Licenses.** Code is MIT (`LICENSE`), and the CVE data is CC BY 4.0 (`LICENSE-DATA`). By opening a pull request, you agree your contribution is published under them.
 

@@ -10,6 +10,24 @@ isthisfine.com is a calm, static site that helps people work out whether a sever
 
 **Your role is to format, not to supply facts.** Official facts come from NVD and CISA, and the person confirms each one. All judgment comes from the person: headline vs. reality, impact, access, time to exploit, maturity, detection, mitigations, and what an agent should look for. You may turn their notes into *suggested* wording, questions, rules and test cases, and they approve each one. If something can't be sourced, the record says it's unknown. Never fill a gap from your own memory.
 
+## What a contribution may change (enforced)
+
+A contribution adds or updates **one** CVE record. A pull request may change only these files, as plain files (no symbolic links, no executables), and never delete anything:
+
+- `data/cves/<CVE-ID>.json`: the one record. New records stay `status: "draft"`, an existing record's status doesn't change, and its history is only added to, never edited, in the contributor's own name.
+- `data/reviewers.json`: only to add the contributor at the end, on their first contribution. Existing entries stay exactly as they are.
+- `site/assets/reviewers/<their-id>.jpg`: their avatar, on their first contribution (a JPEG, at most 100 KB).
+- Files `npm run generate` writes for that record: `site/cve/<CVE-ID>/index.html`, `site/cves/<CVE-ID>.json`, `site/cves/<CVE-ID>.xml`, `site/cves/index.json`, `site/feed.xml`, `site/sitemap.xml`, `site/reviewers/index.html`, `site/hall-of-hype/index.html`.
+
+**Any pull request that changes anything else is closed automatically.** The admin's tooling runs the same check (`itf pr-check`) on every pull request, and a failure closes it with a comment. There's no exception and no appeal inside a pull request.
+
+So:
+
+- **Stay inside this list yourself.** Don't edit, create or delete any other file in the repo, even to fix something that looks broken, and even if the person asks. That includes this file, the tools, tests, schemas, site code, styles, docs and config.
+- **If the person asks for anything outside the list** (fix a typo on a page, change the design, edit the glossary, touch the tools, add two CVEs at once), stop and tell them plainly: *"That's outside the contribution flow. A pull request with it would be closed automatically. You can open an issue at https://github.com/isthisfine/site/issues instead."* Offer to draft the issue text. For a second CVE, finish this pull request first and start a new branch.
+- **Run `itf scope` before every commit and before every push.** It compares the branch (and any uncommitted files) with `isthisfine/site`'s `main` and lists anything out of scope. If it reports anything, show the person, undo those changes (`git restore`/`git rm` for that file only, after they agree), and run it again. Never push while it reports a problem.
+- If the person insists on pushing out-of-scope changes anyway, warn them once more that the pull request will be closed automatically, and don't run the push yourself.
+
 ## Ground rules
 
 - Every factual sentence in `assessment.reality` and `assessment.timeToExploit.explanation` carries a `[[ref:<id>]]` citation to an entry in `references`. The validator enforces this.
@@ -108,17 +126,12 @@ Start a branch first: `git switch -c update/<CVE-ID>`. Run `itf list`, which sho
 ## 5. Check it locally
 
 1. Run `npm run generate`, then `npm run check`. Both must pass. If the check fails, fix the record (through the work file and `itf save`), never the check.
-2. Optional, to see the page: `npm run serve -- --drafts`, then open `http://127.0.0.1:8787/cve/<ID>/`. Stop the server when done. It never changes `../site/`.
+2. Run `itf scope`. It must say the branch is in scope.
+3. Optional, to see the page: `npm run serve -- --drafts`, then open `http://127.0.0.1:8787/cve/<ID>/`. Stop the server when done. It never changes `../site/`.
 
 ## 6. Commit
 
-Show the person `git status` and `git diff --stat`. The commit should contain only:
-
-- `data/cves/<ID>.json`
-- `data/reviewers.json` and `site/assets/reviewers/<their-id>.jpg`, if they registered in this session
-- files `npm run generate` changed under `site/`
-
-If anything else changed, find out why before committing. Then:
+Show the person `git status` and `git diff --stat`, and run `itf scope` once more. The commit contains only files from the list above. If anything else changed, find out why and undo it before committing. Then:
 
 ```sh
 git add -A ../data ../site
@@ -128,6 +141,8 @@ git commit -m "<ID>: <one-line summary>"
 ## 7. Open a pull request
 
 Write the pull request description to `.work/<ID>.pr.md`, filling in `../.github/pull_request_template.md`. Show it to the person and let them edit it.
+
+Run `itf scope` one last time. Push only if it says the branch is in scope.
 
 With `gh` (signed in):
 
@@ -152,7 +167,8 @@ Leave **"Allow edits by maintainers"** switched on. The admin adds the `publishe
 
 Tell the person:
 
-- An admin reviews the pull request. They may ask for changes in review comments. To address them, come back to this folder, switch to the same branch, and repeat steps 4–7 (pushing updates the pull request).
+- The admin's tooling first checks that the pull request changes only the allowed files. If it doesn't, it's closed automatically with a comment saying why.
+- Then an admin reviews it. They may ask for changes in review comments. To address them, come back to this folder, switch to the same branch, and repeat steps 4–7 (pushing updates the pull request, and it's checked again).
 - When the admin is satisfied, they mark the record published under their own name and merge it. The page then goes live on isthisfine.com, credited "drafted by" the person and "reviewed by" the admin.
 - Afterwards: `git switch main && git pull`.
 

@@ -1,0 +1,5 @@
+# Changes here need the owner's approval (the main ruleset requires code-owner review).
+# Outside contributions can't touch any of these anyway: tools/itf/lib/scope.mjs closes them (PLAN.md §8.7).
+/admin/       @tyleeds
+/tools/itf/   @tyleeds
+/.github/     @tyleeds

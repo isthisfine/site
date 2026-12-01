@@ -1,6 +1,17 @@
 {
   "requireSecondReviewer": false,
   "minOfficialScore": 7.5,
-  "browse": { "nvdDays": 7, "kevDays": 30, "pageSize": 20 },
-  "staleAfterDays": 90
+  "browse": {
+    "nvdDays": 7,
+    "kevDays": 30,
+    "pageSize": 20
+  },
+  "staleAfterDays": 90,
+  "repo": "isthisfine/site",
+  "adminReviewerIds": [],
+  "contributionLimits": {
+    "maxRecords": 1,
+    "maxRecordBytes": 262144,
+    "maxAvatarBytes": 102400
+  }
 }
