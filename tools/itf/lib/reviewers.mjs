@@ -28,7 +28,7 @@ export function reviewerId(source, taken = new Set()) {
   return id;
 }
 
-/** Look up a Gravatar profile for the admin to confirm. { displayName, avatarUrl } or null. */
+/** Look up a Gravatar profile for the user to confirm. { displayName, avatarUrl } or null. */
 export async function lookupGravatar(url, { fetch } = {}) {
   const slug = gravatarSlug(url);
   if (!slug) throw new Error(`Not a Gravatar profile URL: ${url} (expected https://gravatar.com/<name>)`);
@@ -45,8 +45,8 @@ function writeAvatarIfChanged(root, id, jpeg) {
 }
 
 /**
- * Register a new human admin. At least one of linkedinUrl / gravatarUrl is required.
- * With Gravatar, displayName defaults to the profile's (the admin must have confirmed it).
+ * Register a new human contributor or admin. At least one of linkedinUrl / gravatarUrl is required.
+ * With Gravatar, displayName defaults to the profile's (the user must have confirmed it).
  * Returns { reviewer, warnings }.
  */
 export async function registerReviewer(root, { displayName, linkedinUrl, gravatarUrl, now = new Date(), fetch } = {}) {

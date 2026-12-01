@@ -95,7 +95,7 @@ export function pickOfficialScore(metrics = {}) {
   return { ...rest, source: isNvd ? 'nvd' : 'cna' };
 }
 
-/** Every score NVD lists, for showing the admin (sources reduced to "NVD" or "CNA"). */
+/** Every score NVD lists, for showing the user (sources reduced to "NVD" or "CNA"). */
 export function allScores(metrics = {}) {
   const out = [];
   for (const [key, list] of Object.entries(metrics)) {
@@ -124,7 +124,7 @@ export function cveVersionRange(v) {
   return `${from}${end[0]} ${end[1]}`;
 }
 
-/** Affected-product hints from the CNA's `affected` block and NVD's CPE configurations. The admin confirms these. */
+/** Affected-product hints from the CNA's `affected` block and NVD's CPE configurations. The user confirms these. */
 export function affectedHints(cve) {
   const hints = [];
   for (const a of cve.affected ?? []) {

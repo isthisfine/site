@@ -154,7 +154,7 @@ export async function gateValidate() {
 
 /** Unit tests with node:test: qa's tests/unit, tooling's own tests and data's schema/test. */
 export async function gateUnit() {
-  const dirs = [join(ROOT, 'tests', 'unit'), join(ROOT, 'tools', 'test'), join(ROOT, 'schema', 'test'), join(ROOT, 'admin-skill', 'isthisfine-cve', 'test')];
+  const dirs = [join(ROOT, 'tests', 'unit'), join(ROOT, 'tools', 'test'), join(ROOT, 'schema', 'test'), join(ROOT, 'tools', 'itf', 'test')];
   const files = [];
   for (const d of dirs) for (const f of await walk(d)) if (/\.test\.(mjs|js)$/.test(f)) files.push(f);
   if (!files.length) return { skip: 'no *.test.mjs files yet' };
@@ -543,7 +543,7 @@ export function ownerOf(path) {
   if (/^site\/(learn|agents|privacy)\/|^site\/(404\.html|llms\.txt|robots\.txt|_headers|sf\.jsonc)$/.test(path)) return 'content';
   if (/^site\/assets\/reviewers\//.test(path)) return 'tooling (admin skill)';
   if (/^(schema|data)\//.test(path)) return 'data';
-  if (/^(tools|admin-skill)\/|^package\.json$|^playwright\.config\./.test(path)) return 'tooling';
+  if (/^(tools|contribute|admin)\/|^package\.json$|^playwright\.config\./.test(path)) return 'tooling';
   if (/^tests\//.test(path)) return 'qa';
   return null;
 }

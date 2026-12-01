@@ -1,8 +1,8 @@
-// Read-only HTTP for the admin skill: timeouts, retries, a sliding-window throttle, and a
+// Read-only HTTP for the itf helper (contribute/ and admin/ workflows): timeouts, retries, a sliding-window throttle, and a
 // generic User-Agent (no personal details ever go to outside services).
 // Every helper takes an injectable `fetch`, so unit tests never touch the network.
 
-export const USER_AGENT = 'isthisfine-admin-skill/1.0 (+https://isthisfine.com/agents/)';
+export const USER_AGENT = 'isthisfine-itf/1.0 (+https://isthisfine.com/agents/)';
 
 export class HttpError extends Error {
   constructor(message, { status = null, url = null } = {}) {

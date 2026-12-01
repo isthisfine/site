@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-// isthisfine admin helper. Run from a clone of the repo; SKILL.md says when to use each command.
-// Network calls are read-only GETs to NVD, CISA KEV, FIRST EPSS and Gravatar. This script never
-// runs the Spacefast CLI: publishing goes through `npm run preview` and a human-approved promote.
+// itf: the isthisfine CVE helper. contribute/AGENTS.md (contributors) and admin/AGENTS.md (admins)
+// say when to use each command. Network calls are read-only GETs to NVD, CISA KEV, FIRST EPSS and
+// Gravatar. This script never runs the Spacefast CLI or git.
 //
-//   node scripts/itf.mjs <command> [args] [--json] [--root PATH]
+//   node tools/itf/itf.mjs <command> [args] [--json] [--root PATH]
 //   The repo is --root (alias --repo) or the nearest clone at or above the current directory,
-//   never the clone this script lives in.
+//   never the clone this script lives in. Work files go to <repo>/contribute/.work/, or to
+//   <repo>/admin/.work/ when run from inside admin/.
 //
 // Commands
-//   whoami                         the admin from ~/.config/isthisfine/admin.json
-//   preflight                      admin config, clean git tree, npm run check
+//   whoami                         you, from ~/.config/isthisfine/identity.json
+//   preflight                      registered, git branch and clean tree, npm run check
 //   browse [--days 7] [--kev-days 30] [--keyword K] [--page N] [--refresh]
 //   fetch <CVE-ID>                 official facts, KEV status, eligibility (score ≥ 7.5)
 //   scaffold <CVE-ID>              start a work file for a new CVE (official facts pre-filled)
@@ -19,14 +20,14 @@
 //   save <work-file> --summary S [--ai] [--fix-links-confirmed]
 //                                  write data/cves/<ID>.json + a drafted/updated entry
 //   review <CVE-ID> --summary S              append "reviewed" (checked, no changes)
-//   publish <CVE-ID> --summary S             status published + "published" entry
-//   retract <CVE-ID> --summary S             status retracted + "retracted" entry
+//   publish <CVE-ID> --summary S             status published + "published" entry (admin/ only)
+//   retract <CVE-ID> --summary S             status retracted + "retracted" entry (admin/ only)
 //   kev-refresh <CVE-ID>                     re-check CISA KEV and update `kev`
 //   list                           site CVEs, drafts and stale first
 //   gravatar <URL>                 look up a Gravatar profile (name + avatar) to confirm
 //   register [--linkedin URL] [--gravatar URL] [--name NAME]
-//   set-name <NAME>                change your saved display name (LinkedIn-only admins)
-//   refresh-reviewers              re-fetch every Gravatar name and avatar; writes only changes
+//   set-name <NAME>                change your saved display name (LinkedIn-only reviewers)
+//   refresh-reviewers              re-fetch every Gravatar name and avatar; writes only changes (admin/ only)
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -39,7 +40,7 @@ import { appendHistory, changedFields, makeEntry, secondReviewerProblem, stamp }
 import { orderKeys, scaffold, todos } from './lib/record.mjs';
 import { changeLinks } from './lib/exploit.mjs';
 import { lookupGravatar, refreshReviewers, registerReviewer } from './lib/reviewers.mjs';
-import { ADMIN_FILE, WORK_DIR, importRepo, listRecords, paths, readAdmin, readJson, repoRoot, skillConfig, validateRecord, writeAdmin, writeJson } from './lib/repo.mjs';
+import { IDENTITY_FILE, importRepo, itfConfig, listRecords, paths, readIdentity, readJson, repoRoot, validateRecord, workDir, workflowOf, writeIdentity, writeJson } from './lib/repo.mjs';
 
 const CVE_RE = /^CVE-\d{4}-\d{4,}$/;
 
@@ -65,10 +66,17 @@ function needId(id) {
   return v;
 }
 
-function needAdmin() {
-  const a = readAdmin();
-  if (!a?.reviewerId) throw new UsageError(`No admin configured (${ADMIN_FILE} is missing). Run "register" first.`);
+function needIdentity() {
+  const a = readIdentity();
+  if (!a?.reviewerId) throw new UsageError(`You're not registered yet (${IDENTITY_FILE} is missing). Run "register" first.`);
   return a;
+}
+
+/** publish, retract and refresh-reviewers are admin steps, run from admin/ (admin/AGENTS.md). */
+function needAdminWorkflow(root, cmd) {
+  if (workflowOf(root) !== 'admin') {
+    throw new UsageError(`"${cmd}" is an admin step, run from the repo's admin/ folder. Contributors leave records as drafts; an admin publishes them while reviewing the pull request (contribute/AGENTS.md).`);
+  }
 }
 
 function needSummary(flags) {
@@ -96,7 +104,7 @@ function reportValidation(v) {
 }
 
 async function statusChange(root, id, { action, status, summary, extra }) {
-  const admin = needAdmin();
+  const admin = needIdentity();
   const file = paths(root).cveFile(id);
   if (!existsSync(file)) throw new UsageError(`${id} is not in data/cves/.`);
   let rec = readJson(file);
@@ -129,15 +137,15 @@ export async function main(argv = process.argv.slice(2)) {
 
   switch (cmd) {
     case 'whoami': {
-      const a = readAdmin();
+      const a = readIdentity();
       if (!a) {
-        print(json, { registered: false }, () => console.log(`Not registered yet (${ADMIN_FILE} is missing). Run "register".`));
+        print(json, { registered: false }, () => console.log(`Not registered yet (${IDENTITY_FILE} is missing). Run "register".`));
         return 0;
       }
       const reviewers = existsSync(p.reviewers) ? readJson(p.reviewers) : [];
       const me = reviewers.find((r) => r.id === a.reviewerId) ?? null;
       print(json, { ...a, reviewer: me }, () => {
-        console.log(`Admin: ${me?.displayName ?? '(missing from data/reviewers.json!)'} [${a.reviewerId}]`);
+        console.log(`You: ${me?.displayName ?? '(missing from data/reviewers.json!)'} [${a.reviewerId}]`);
         if (me) console.log(`  LinkedIn: ${me.linkedinUrl ?? 'none'} · Gravatar: ${me.gravatarUrl ?? 'none'} · avatar: ${me.avatar ?? 'initials'}`);
         console.log(`  repo: ${a.repoPath}`);
       });
@@ -146,15 +154,19 @@ export async function main(argv = process.argv.slice(2)) {
 
     case 'preflight': {
       const problems = [];
-      if (!readAdmin()) problems.push('No admin.json: run "register" first.');
+      const workflow = workflowOf(root);
+      if (!readIdentity()) problems.push(`Not registered (${IDENTITY_FILE} is missing): run "register" first.`);
+      const branch = spawnSync('git', ['branch', '--show-current'], { cwd: root, encoding: 'utf8' }).stdout?.trim() || null;
       const git = spawnSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' });
       if (git.status !== 0) problems.push('git status failed: is this a git clone?');
       else if (git.stdout.trim()) problems.push(`The git tree is not clean:\n${git.stdout.trimEnd()}`);
       const check = spawnSync('npm', ['run', '--silent', 'check'], { cwd: root, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
       if (check.status !== 0) problems.push(`npm run check fails:\n${(check.stdout + check.stderr).trim().split('\n').slice(-25).join('\n')}`);
-      print(json, { ok: !problems.length, problems }, () => {
-        if (!problems.length) console.log('Preflight ok: admin configured, git tree clean, npm run check passes. Also run `sf status` to confirm you are signed in.');
+      const notes = workflow === 'contribute' && branch === 'main' ? ['You are on main. Before saving a record, start a branch: git switch -c cve/<CVE-ID>'] : [];
+      print(json, { ok: !problems.length, workflow, branch, problems, notes }, () => {
+        if (!problems.length) console.log(`Preflight ok (${workflow} workflow, branch ${branch ?? 'unknown'}): registered, git tree clean, npm run check passes.`);
         else for (const x of problems) console.log(`- ${x}`);
+        for (const n of notes) console.log(`note: ${n}`);
       });
       return problems.length ? 1 : 0;
     }
@@ -217,6 +229,7 @@ export async function main(argv = process.argv.slice(2)) {
       const kev = kevBlock(await fetchKevCatalog(), id);
       const cnaName = norm.score.source === 'cna' ? await fetchSourceName(norm.score.sourceIdentifier) : null;
       const work = scaffold(norm, { kev, cnaName });
+      const WORK_DIR = workDir(root);
       const file = join(WORK_DIR, `${id}.json`);
       if (existsSync(file) && !flags.force) {
         console.log(`A work file already exists: ${file}. Keep editing it, or pass --force to start over.`);
@@ -226,9 +239,9 @@ export async function main(argv = process.argv.slice(2)) {
       writeJson(file, work);
       print(json, { file, ...work }, () => {
         console.log(`Work file: ${file}`);
-        console.log(`Pre-filled from NVD/CISA (confirm each with the admin): score ${norm.score.baseScore} (${norm.score.version}, ${work.record.official.cvss.sourceName}), vector ${norm.score.vector}, CWE ${norm.cwe.join(', ') || 'none'}, published ${norm.publishedAt}, KEV ${kev.listed ? `listed ${kev.dateAdded}` : 'not listed'}.`);
+        console.log(`Pre-filled from NVD/CISA (confirm each with the user): score ${norm.score.baseScore} (${norm.score.version}, ${work.record.official.cvss.sourceName}), vector ${norm.score.vector}, CWE ${norm.cwe.join(', ') || 'none'}, published ${norm.publishedAt}, KEV ${kev.listed ? `listed ${kev.dateAdded}` : 'not listed'}.`);
         console.log(`Suggested: ${work.suggestions.references.length} reference(s), ${work.suggestions.affected.length} affected-product hint(s).`);
-        if (work.thin.length) console.log(`Thin spots to raise with the admin:\n${work.thin.map((t) => `  - ${t}`).join('\n')}`);
+        if (work.thin.length) console.log(`Thin spots to raise with the user:\n${work.thin.map((t) => `  - ${t}`).join('\n')}`);
       });
       return 0;
     }
@@ -236,6 +249,7 @@ export async function main(argv = process.argv.slice(2)) {
     case 'edit': {
       const id = needId(rest[0]);
       if (!existsSync(p.cveFile(id))) throw new UsageError(`${id} is not in data/cves/. Use "scaffold ${id}" for a new CVE.`);
+      const WORK_DIR = workDir(root);
       const file = join(WORK_DIR, `${id}.json`);
       if (existsSync(file) && !flags.force) {
         console.log(`A work file already exists: ${file}. Keep editing it, or pass --force to start over.`);
@@ -253,11 +267,11 @@ export async function main(argv = process.argv.slice(2)) {
       if (!arg) throw new UsageError(`Usage: ${cmd} <work-file${cmd === 'validate' ? '|CVE-ID' : ''}>`);
       const record = CVE_RE.test(arg) ? readJson(p.cveFile(arg)) : loadWork(arg).record;
       const left = todos(record);
-      const v = await validateRecord(root, { ...record, history: record.history?.length ? record.history : [makeEntry({ by: readAdmin()?.reviewerId ?? 'claude', action: 'drafted', summary: 'validation preview' })] });
+      const v = await validateRecord(root, { ...record, history: record.history?.length ? record.history : [makeEntry({ by: readIdentity()?.reviewerId ?? 'claude', action: 'drafted', summary: 'validation preview' })] });
       const confirm = changeLinks(record.references);
       print(json, { todos: left, confirmFixLinks: confirm.map((r) => r.url), ...v }, () => {
         if (left.length) console.log(`Still TODO (${left.length}):\n${left.map((t) => `  ${t}`).join('\n')}`);
-        if (confirm.length) console.log(`Ask the admin to confirm each of these is a fix or a revert, not the change that introduced the flaw:\n${confirm.map((r) => `  [${r.id}] ${r.url}`).join('\n')}`);
+        if (confirm.length) console.log(`Ask the user to confirm each of these is a fix or a revert, not the change that introduced the flaw:\n${confirm.map((r) => `  [${r.id}] ${r.url}`).join('\n')}`);
         if (!v.errors.length) console.log(`Valid${left.length ? ' apart from the TODOs' : ''}.`);
         reportValidation(v);
       });
@@ -265,7 +279,7 @@ export async function main(argv = process.argv.slice(2)) {
     }
 
     case 'save': {
-      const admin = needAdmin();
+      const admin = needIdentity();
       const summary = needSummary(flags);
       if (!rest[0]) throw new UsageError('Usage: save <work-file> --summary S [--ai] [--fix-links-confirmed]');
       const { record: candidate } = loadWork(rest[0]);
@@ -277,11 +291,11 @@ export async function main(argv = process.argv.slice(2)) {
       }
       const file = p.cveFile(id);
       const existing = existsSync(file) ? readJson(file) : null;
-      // PLAN.md §14: a commit/PR/MR link may be the change that introduced the flaw. New ones need the admin's OK.
+      // PLAN.md §14: a commit/PR/MR link may be the change that introduced the flaw. New ones need the user's OK.
       const known = new Set((existing?.references ?? []).map((r) => r.url));
       const unconfirmed = changeLinks(candidate.references).filter((r) => !known.has(r.url));
       if (unconfirmed.length && !flags['fix-links-confirmed']) {
-        console.log(`Not saved: confirm with the admin that each of these is a fix or a revert, not the change that introduced the flaw, then rerun with --fix-links-confirmed:\n${unconfirmed.map((r) => `  [${r.id}] ${r.url}`).join('\n')}`);
+        console.log(`Not saved: confirm with the user that each of these is a fix or a revert, not the change that introduced the flaw, then rerun with --fix-links-confirmed:\n${unconfirmed.map((r) => `  [${r.id}] ${r.url}`).join('\n')}`);
         return 1;
       }
       const base = Object.fromEntries(Object.entries(candidate).filter(([k]) => !k.startsWith('_') && k !== 'review'));
@@ -308,7 +322,8 @@ export async function main(argv = process.argv.slice(2)) {
       return statusChange(root, needId(rest[0]), { action: 'reviewed', summary: needSummary(flags) });
 
     case 'publish': {
-      const cfg = skillConfig();
+      needAdminWorkflow(root, 'publish');
+      const cfg = itfConfig();
       return statusChange(root, needId(rest[0]), {
         action: 'published',
         status: 'published',
@@ -321,6 +336,7 @@ export async function main(argv = process.argv.slice(2)) {
     }
 
     case 'retract':
+      needAdminWorkflow(root, 'retract');
       return statusChange(root, needId(rest[0]), {
         action: 'retracted',
         status: 'retracted',
@@ -329,7 +345,7 @@ export async function main(argv = process.argv.slice(2)) {
       });
 
     case 'kev-refresh': {
-      const admin = needAdmin();
+      const admin = needIdentity();
       const id = needId(rest[0]);
       const file = p.cveFile(id);
       if (!existsSync(file)) throw new UsageError(`${id} is not in data/cves/.`);
@@ -377,8 +393,8 @@ export async function main(argv = process.argv.slice(2)) {
     }
 
     case 'register': {
-      if (readAdmin() && !flags.force) {
-        console.log(`Already registered (${ADMIN_FILE}). Pass --force to register a new reviewer id.`);
+      if (readIdentity() && !flags.force) {
+        console.log(`Already registered (${IDENTITY_FILE}). Pass --force to register a new reviewer id.`);
         return 3;
       }
       const { reviewer, warnings } = await registerReviewer(root, {
@@ -386,14 +402,14 @@ export async function main(argv = process.argv.slice(2)) {
         linkedinUrl: typeof flags.linkedin === 'string' ? flags.linkedin : undefined,
         gravatarUrl: typeof flags.gravatar === 'string' ? flags.gravatar : undefined,
       });
-      writeAdmin({ reviewerId: reviewer.id, repoPath: root });
+      writeIdentity({ reviewerId: reviewer.id, repoPath: root });
       for (const w of warnings) console.log(`warning: ${w}`);
-      print(json, reviewer, () => console.log(`Registered ${reviewer.displayName} as "${reviewer.id}". Saved ${ADMIN_FILE} and data/reviewers.json${reviewer.avatar ? ` and site/${reviewer.avatar}` : ''}.`));
+      print(json, reviewer, () => console.log(`Registered ${reviewer.displayName} as "${reviewer.id}". Saved ${IDENTITY_FILE} and data/reviewers.json${reviewer.avatar ? ` and site/${reviewer.avatar}` : ''}.`));
       return 0;
     }
 
     case 'set-name': {
-      const admin = needAdmin();
+      const admin = needIdentity();
       const name = rest.join(' ').trim();
       if (!name || name.length > 80) throw new UsageError('Usage: set-name <display name, at most 80 characters>');
       const list = readJson(p.reviewers);
@@ -410,6 +426,7 @@ export async function main(argv = process.argv.slice(2)) {
     }
 
     case 'refresh-reviewers': {
+      needAdminWorkflow(root, 'refresh-reviewers');
       const res = await refreshReviewers(root);
       print(json, res, () => {
         console.log(res.changed.length ? `Updated: ${res.changed.join(', ')}` : 'No reviewer profile changed.');

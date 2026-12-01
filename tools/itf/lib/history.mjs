@@ -1,4 +1,4 @@
-// Review history entries (PLAN.md §4.7, schema/README.md §5.1). Every admin action appends one.
+// Review history entries (PLAN.md §4.7, schema/README.md §5.1). Every recorded action appends one.
 
 export const ACTIONS = ['drafted', 'updated', 'reviewed', 'published', 'retracted'];
 
@@ -7,7 +7,7 @@ export const stamp = (d = new Date()) => d.toISOString().replace(/\.\d{3}Z$/, 'Z
 
 export function makeEntry({ by, action, summary, fields = [], aiSuggested = false, at = new Date() }) {
   if (!ACTIONS.includes(action)) throw new Error(`unknown history action "${action}"`);
-  if (!by) throw new Error('history entry needs `by` (the admin reviewer id)');
+  if (!by) throw new Error('history entry needs `by` (the reviewer id of the person acting)');
   if (!summary || !String(summary).trim()) throw new Error('history entry needs a one-line summary');
   const entry = { at: typeof at === 'string' ? at : stamp(at), by, action, summary: String(summary).trim(), fields: [...new Set(fields)] };
   if (aiSuggested) entry.aiSuggested = true;

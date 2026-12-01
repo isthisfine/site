@@ -284,7 +284,10 @@ test('the CSP meta comes before anything that loads (it is the real backstop on 
 // off (docs: config-file, "Superpowers"). Spacefast reads the config from the project directory and never serves it.
 // serve.mjs can't reproduce the injection, so this guards the switch; Q4's live capture checks the result.
 const CONFIG_NAMES = ['spacefast.config.ts', 'sf.jsonc', 'spacefast.jsonc', 'spacefast.json', 'sf.json', '.sf/sf.json', '.sf/config.jsonc', '.sf/config.json'];
-const projectConfigs = () => [ROOT, SITE].flatMap((dir) => CONFIG_NAMES.map((n) => join(dir, n)).filter((p) => existsSync(p)));
+// Anywhere in the repo, not just ROOT and site/: hosted Git builds evaluate a committed spacefast.config.ts (it is
+// code) and read a `build` block, so a pull request must not be able to add one elsewhere (PLAN.md §10.4, §14).
+const isConfigPath = (r) => CONFIG_NAMES.some((n) => r === n || r.endsWith(`/${n}`));
+const projectConfigs = () => walk(ROOT).filter((p) => isConfigPath(rel(p)));
 // I10a (fixed in ed62a2a, confirmed on preview v4): publishing `site` reads site/sf.jsonc, and with it the
 // sdk.js tag and the head/share-image blocks are gone. This keeps that file present, winning and switched off.
 test('site/sf.jsonc exists, is the only project config, and disables platform injection (I10a)', () => {
@@ -292,7 +295,7 @@ test('site/sf.jsonc exists, is the only project config, and disables platform in
   const want = join(SITE, 'sf.jsonc');
   assert.ok(existsSync(want), 'site/sf.jsonc is missing: without it the host injects /__spacefast/sdk.js and widens the CSP (I10)');
   // Any other config name in site/ either shadows sf.jsonc (earlier in the discovery order) or is silently ignored;
-  // one at the repo root makes it unclear which the CLI reads. Allow exactly one.
+  // one anywhere else could steer a hosted build from the repo. Allow exactly one.
   assert.deepEqual(found.map(rel), ['site/sf.jsonc'], `exactly one project config, site/sf.jsonc; found: ${found.map(rel).join(', ')}`);
   const text = read(want).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:"\\])\/\/.*$/gm, '$1').replace(/,(\s*[}\]])/g, '$1');
   let cfg;
@@ -349,7 +352,7 @@ test('no package is ever served to the browser (no node_modules, package.json or
 /** Script files that could invoke the Spacefast CLI. */
 function scriptFiles() {
   const exts = ['.mjs', '.js', '.cjs', '.ts', '.sh', '.bash', '.zsh', '.py'];
-  return [...walk(TOOLS, { exts }), ...walk(join(ROOT, 'admin-skill'), { exts }), ...walk(join(ROOT, 'tests'), { exts })]
+  return [...walk(TOOLS, { exts }), ...walk(join(ROOT, 'tests'), { exts })]
     .filter((f) => !f.endsWith('security-static.test.mjs'));
 }
 

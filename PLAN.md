@@ -51,7 +51,7 @@ The cutoff is the **official base score**: CVSS v3.1 from NVD, or v4.0 if it's t
 6. **Questionnaire answers never leave the browser.** No network calls carry them, and the page says so.
 7. **No email addresses anywhere in `data/` or `site/`.** Enforced by `npm run check`.
 8. **External links** use `target="_blank" rel="noopener noreferrer"`.
-9. **Spacefast (`sf`):** agents and scripts may run any `sf` command without asking (publish, promote, rollback, settings), but only against space `is-this-fine` on team `tyler-team-2`. Never touch any other space. Production is built by Spacefast from every push to `main` of the public repo **github.com/isthisfine/site** (§10.4), so a push to `main` is a promote: push only when the owner says so. Production builds leave drafts out, except before the real launch (the pre-launch exception in §14 and §10.4). Manual previews (`npm run preview`) use `--source-type direct-upload` so no git author metadata is sent. There is no `sf` guard hook.
+9. **Spacefast (`sf`):** agents and scripts may run any `sf` command without asking (publish, promote, rollback, settings), but only against space `is-this-fine` on team `tyler-team-2`. Never touch any other space. Production is built by Spacefast from every push to `main` of the public repo **github.com/isthisfine/site** (§10.4), so a merge or push to `main` is a promote: only when the owner (or an admin, via `admin/AGENTS.md`) says so. Production builds leave drafts out, except before the real launch (the pre-launch exception in §14 and §10.4). Manual previews (`npm run preview`) use `--source-type direct-upload` so no git author metadata is sent. There is no `sf` guard hook.
 10. **No made-up threat intelligence.** Every important claim in an assessment cites a reference (§4.2). If a fact can't be sourced, say it's unknown.
 11. **File ownership** (§11.2): edit only the files you own, and message the owner for anything else.
 
@@ -70,8 +70,9 @@ isthisfine/
 │   ├── cves/<CVE-ID>.json  # drafts + published + retracted
 │   ├── glossary.json
 │   └── reviewers.json
-├── tools/                  # generate.mjs, preview.mjs, serve.mjs, check.mjs, templates/
-├── admin-skill/isthisfine-cve/   # the admin Claude skill (§8)
+├── tools/                  # generate.mjs, preview.mjs, serve.mjs, check.mjs, templates/, itf/ (the CVE helper, §8)
+├── contribute/             # contributor workflow: AGENTS.md (any LLM), CLAUDE.md imports it (§8)
+├── admin/                  # admin workflow: review, publish, merge = deploy (§8)
 ├── tests/                  # unit/ (node:test), e2e/ (Playwright + axe)
 └── site/                   # ONLY what is published to Spacefast (publishRoot = site/)
     ├── .spacefast/         # links to space is-this-fine on team tyler-team-2 (don't touch)
@@ -348,15 +349,17 @@ CORS: `Access-Control-Allow-Origin: *` on `/cves/*`, `/glossary.json` and `/llms
 
 ---
 
-## 8. Admin skill (`admin-skill/isthisfine-cve/`)
+## 8. Contributor and admin workflows (`contribute/`, `admin/`, `tools/itf/`)
 
-A Claude Code skill (`SKILL.md` plus Node helper scripts) that an administrator installs with:
-`ln -s "$PWD/admin-skill/isthisfine-cve" ~/.claude/skills/isthisfine-cve`.
-It runs inside a local clone of this repo, which is already linked to the Spacefast space. Its job is to **turn human insight into a correctly formatted record. It is not a source of threat intelligence.**
+Two agent workflows, each a folder with an `AGENTS.md` (plain Markdown any coding agent reads; Claude Code reads the folder's `CLAUDE.md`, which imports it):
+- **`contribute/`** (public): anyone clones the repo, `cd contribute`, and starts their agent. It fetches official facts, interviews the contributor, saves the record **as a draft** in their name, and opens a pull request from their fork. It never publishes, runs `sf` or pushes to `main`.
+- **`admin/`**: an admin's agent reviews pull requests (scope check, `npm run check`, the record with the admin), **publishes the record on the pull request** in the admin's name, and merges, which deploys (§10.4). `itf publish`, `itf retract` and `itf refresh-reviewers` refuse to run outside `admin/`.
+
+Both call the same helper, `node tools/itf/itf.mjs` (config in `tools/itf/config.json`). Work files live in the workflow folder's `.work/` (gitignored), so an agent started there can edit them. The identity file is `~/.config/isthisfine/identity.json` (`admin.json` from before the split is still read). The job of both workflows is to **turn human insight into a correctly formatted record. They are not a source of threat intelligence.** §8.1–8.6 describe the steps; the `AGENTS.md` files are the instructions agents follow.
 
 ### 8.1 Start
-1. Read `~/.config/isthisfine/admin.json` (`{ "reviewerId", "repoPath" }`). If it's missing, run **registration** (§8.6).
-2. Check `sf status` (signed in), a clean git tree, and `npm run check` passing.
+1. Read `~/.config/isthisfine/identity.json` (`{ "reviewerId", "repoPath" }`). If it's missing, run **registration** (§8.6).
+2. Check a clean git tree and `npm run check` passing (and, for admins, `sf status` and `gh auth status`).
 3. Offer three options:
    1. **Browse recent severe CVEs**
    2. **Work on a specific CVE** (enter an ID)
@@ -388,11 +391,11 @@ It runs inside a local clone of this repo, which is already linked to the Spacef
 - "Review with no changes" appends `reviewed`. Retracting appends `retracted`.
 
 ### 8.5 Publish flow
-1. Validate.
-2. **Refresh all reviewer profiles** (§8.6).
-3. `npm run generate` → show a summary of the diff → `git commit`.
-4. `npm run preview -- --no-drafts` → show the preview URL.
-5. **Only after the admin says go:** `git push origin main`. Spacefast builds the push and puts it live (§10.4). Watch it with `sf builds list` and check the live site.
+1. The contributor's pull request carries the record as a draft (or an update to a published record).
+2. The admin reviews it on a checkout of the pull request: scope (only `data/`, a reviewer avatar and generated `site/` files; anything else is a code review), `npm run check`, then the record itself.
+3. `itf publish` (admin's name) and **refresh all reviewer profiles** (§8.6), `npm run generate`, commit and push to the pull request's branch.
+4. Optional: `npm run preview -- --no-drafts` → show the preview URL.
+5. **Only after the admin says go:** approve and squash-merge. Spacefast builds `main` and puts it live (§10.4). Watch it with `sf builds list` and check the live site.
 
 The production build always publishes the whole site (snapshot mode); unchanged files aren't re-uploaded. Never use `--publish-mode additive`.
 
@@ -401,10 +404,10 @@ The production build always publishes the whole site (snapshot mode); unchanged 
   - With Gravatar: fetch the public profile (Gravatar REST API v3, `GET https://api.gravatar.com/v3/profiles/<slug-or-sha256>`; verify the exact endpoint and fields), take the display name and avatar, and have the admin confirm them.
   - With LinkedIn only: the admin types their display name, and the avatar is generated initials.
   - Store only `id`, `displayName`, the profile URLs, the avatar path and `refreshedAt`. Never store email, bio, title or location.
-  - Write `~/.config/isthisfine/admin.json`.
+  - Write `~/.config/isthisfine/identity.json`.
 - **Avatar:** downloaded once at a fixed size (160 px) to `site/assets/reviewers/<id>.jpg`. Visitors' browsers never contact Gravatar.
 - **Refresh on every publish:** re-fetch the name and avatar for **all** reviewers with a Gravatar link, and write or commit only files that changed. If Gravatar can't be reached or a profile is gone, keep the last saved copy, warn, and don't block the publish. LinkedIn-only reviewers who run the skill are shown their saved name and asked to confirm it's still correct.
-- `requireSecondReviewer` (in `admin-skill/isthisfine-cve/config.json`, default `false`): when `true`, refuse to publish if the reviewer is the same person who drafted the record. This is ready for later and off in v1.
+- `requireSecondReviewer` (in `tools/itf/config.json`, default `false`): when `true`, refuse to publish if the reviewer is the same person who drafted the record. This is ready for later and off in v1.
 
 ---
 
@@ -459,7 +462,8 @@ The public repo is **github.com/isthisfine/site** (org `isthisfine`, owner's mem
 - **Build settings:** no install (the generator has no dependencies); build command `node tools/generate.mjs --drafts` before the real launch, `node tools/generate.mjs` after it; output directory `site`. The committed `site/` is always the no-drafts state, so the pre-launch build regenerates it with the drafts.
 - **At the real launch:** `sf git update --space is-this-fine --team tyler-team-2 --build-command "node tools/generate.mjs"` before or with the push that removes the drafts.
 - Git builds record the commit's author on the version. Commits to this repo use the owner's GitHub noreply email (repo-local `git config user.email`).
-- Rollback is unchanged: `sf rollback` or `sf promote <version>`. The next push to `main` deploys again.
+- Rollback is unchanged: `sf rollback` or `sf promote <version>`. The next push to `main` deploys again, so also revert the bad change on `main`.
+- **Pull requests:** contributors open them from forks (`contribute/AGENTS.md`); admins review and merge (`admin/AGENTS.md`). A GitHub ruleset on `main` requires a pull request with one approval (stale approvals dismissed on new pushes) and blocks force pushes and deletion. Org admins can bypass it, for their own changes. There's no CI: admins run `npm run check` on the checkout. Branch and PR builds on Spacefast stay off, because a pull request could change build settings or add a project config that runs code there. A static test allows exactly one Spacefast config in the repo, `site/sf.jsonc`.
 
 ---
 
@@ -475,7 +479,7 @@ Create **an agent team (not subagents)** with five teammates: `data`, `frontend`
 | data | `schema/**`, `data/**` |
 | frontend | `site/index.html`, `site/assets/css/**`, `site/assets/js/**` |
 | content | `site/learn/**`, `site/agents/**`, `site/privacy/**`, `site/llms.txt`, `site/robots.txt`, header config (`site/_headers` or `site/sf.jsonc`) |
-| tooling | `package.json`, `tools/**` (including templates), `admin-skill/**`, `tests/` harness config (`playwright.config.*`) |
+| tooling | `package.json`, `tools/**` (including templates and `tools/itf/`), `contribute/**`, `admin/**`, `tests/` harness config (`playwright.config.*`) |
 | qa | `tests/**` (except harness config) |
 
 Generated files in `site/` (§3) are produced by running the generator, never edited by hand. If a file has no owner, ask the lead. Never edit another teammate's files: message them, or have the lead create a task for them.
@@ -608,3 +612,4 @@ Interview decisions (2026-11-24) are folded into the sections above. The lead ap
 - **2026-11-24: Publish the CVE record schema for readers** (who decided: the owner: "I'd like the cve schema published so that outside LLM's pulling the cve json file have an easy path to understanding what they're seeing… It's not there for our use, but for our readers"). Every published `/cves/<CVE-ID>.json` starts with `"$schema": "https://isthisfine.com/schema/cve.schema.json"`, the standard JSON Schema pointer, so an agent reading a record finds its description from the record itself. The schema is linked, not embedded, so each record doesn't carry roughly 20 KB of schema. The published schema describes the **served** record, not the source: it includes `$schema`, the derived `reviewers` map and `review` block. It's written for readers, with a plain-language `description` on every field and the condition grammar, mini-markup, verdict meanings and staleness rule stated inline, because `schema/README.md` isn't published. `data` owns it as `schema/cve.published.schema.json` (`$id` the URL above). `tooling` copies it to `site/schema/cve.schema.json` at generate, adds the `$schema` key, and gates every generated record against it. `content` serves `/schema/*` with CORS and the data caching and points to it from `/agents/` and `llms.txt`. The source schema `schema/cve.schema.json` stays internal. The index and glossary schemas are not in scope.
 - **2026-11-24: Published CVE schema live** (L4; who decided: the owner: "yes please promote it"). v13, a drafts build of HEAD with S1–S4 and the cold-read fixes, is promoted to isthisfine.com. The live check passes, and `/schema/cve.schema.json` is served byte-identical to `schema/cve.published.schema.json`, with CORS. v12 is kept for rollback. qa's cold read found that standard validators (Ajv, python-jsonschema) reject `multipleOf: 0.1` on scores like 8.1, so the published schema must not use fractional `multipleOf`; a unit test enforces it.
 - **2026-11-30: Public repo, push-to-deploy, license holder** (who decided: the owner, directly). The source, data and admin skill are public at **github.com/isthisfine/site**, under the owner's `isthisfine` GitHub org. The repo starts from one fresh commit of the current tree; the earlier local history isn't published. Both license files now say "Copyright (c) 2026 isthisfine.com contributors", which replaces the 2026-11-24 holder (the owner is fine with their name appearing in the code or on the site). The space is connected to the repo, and every push to `main` deploys to production (§10.4). This replaces "promote only a `--no-drafts` preview": a push to `main` is the promote, made only when the owner says so. The pre-launch exception carries over: until the real launch, the production build runs `generate --drafts`, so the live site keeps the three bannered, noindexed drafts. At the launch, the build command switches to the no-drafts build.
+- **2026-12-01: Contributor and admin workflows** (who decided: the owner, directly: "a potential contributor would clone the repo, cd into the contribute directory and their LLM would load up the skill and start the CVE fetch and review flow"; the admin workflow should "feel like a separate workflow", and both should be "easy for non-Claude LLMs to ingest"). The admin skill (`admin-skill/isthisfine-cve/`) is replaced by two folders, `contribute/` and `admin/`, each with an `AGENTS.md` that any coding agent reads and a `CLAUDE.md` that imports it. The helper moves to `tools/itf/`. Contributors draft and open pull requests, and the admin publishes on the pull request under their own name, so the site shows who drafted and who reviewed (owner's choice). `main` gets a ruleset (PR + 1 approval, admins bypass), with no CI (owner's choice). The root `CLAUDE.md` tells a contributor's agent to follow its folder's `AGENTS.md` instead. §8 and §10.4 describe the result.

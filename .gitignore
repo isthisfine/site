@@ -5,3 +5,6 @@ blob-report/
 .DS_Store
 *.log
 .claude/settings.local.json
+
+# Workflow work files (contribute/AGENTS.md, admin/AGENTS.md)
+.work/

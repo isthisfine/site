@@ -1,5 +1,5 @@
 // Turning official facts into a draft record skeleton. The skill pre-fills only what NVD and CISA
-// say; every judgment field is left for the admin (PLAN.md §8.4). Nothing here invents facts.
+// say; every judgment field is left for the user's judgment (PLAN.md §8.4). Nothing here invents facts.
 import { epssUrl } from './epss.mjs';
 import { exploitRuleUnavailable } from './exploit.mjs';
 
@@ -18,7 +18,7 @@ export function orderKeys(record) {
 
 export const TODO = 'TODO';
 
-/** A reference kind for an NVD reference, from its tags. The admin can change it. */
+/** A reference kind for an NVD reference, from its tags. The user can change it. */
 export function referenceKind(ref) {
   const t = (ref.tags ?? []).map((x) => x.toLowerCase());
   if (/cisa\.gov/.test(ref.url)) return 'cisa';
@@ -44,7 +44,7 @@ export function referenceId(url, taken) {
   return id;
 }
 
-/** Things the admin should know are thin or missing in the official record (PLAN.md §8.4). */
+/** Things the user should know are thin or missing in the official record (PLAN.md §8.4). */
 export function thinSpots(norm, kev) {
   const out = [];
   if (norm.description.length < 160) out.push(`The official description is short (${norm.description.length} characters).`);
@@ -62,8 +62,8 @@ export function thinSpots(norm, kev) {
 
 /**
  * The work file for an interview: { record, suggestions, thin }.
- * `record` holds official facts (to confirm) and TODO placeholders for the admin's judgment.
- * `suggestions` holds NVD references and affected-product hints for the admin to accept or drop.
+ * `record` holds official facts (to confirm) and TODO placeholders for the user's judgment.
+ * `suggestions` holds NVD references and affected-product hints for the user to accept or drop.
  */
 export function scaffold(norm, { kev, cnaName = null }) {
   const s = norm.score;

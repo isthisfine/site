@@ -11,18 +11,18 @@ import { join } from 'node:path';
 
 process.env.ISTHISFINE_CONFIG_DIR = mkdtempSync(join(tmpdir(), 'itf-conf-'));
 
-const { get, getJson, Throttle, redact, USER_AGENT } = await import('../scripts/lib/http.mjs');
-const nvd = await import('../scripts/lib/nvd.mjs');
-const { kevBlock, recentKev, fetchKevCatalog } = await import('../scripts/lib/kev.mjs');
-const { fetchEpss, epssUrl } = await import('../scripts/lib/epss.mjs');
-const grav = await import('../scripts/lib/gravatar.mjs');
-const hist = await import('../scripts/lib/history.mjs');
-const rec = await import('../scripts/lib/record.mjs');
-const rev = await import('../scripts/lib/reviewers.mjs');
-const br = await import('../scripts/lib/browse.mjs');
-const { isExploitCodeUrl, exploitRuleUnavailable, REVIEWED_CODE_REPOS, changeLinks } = await import('../scripts/lib/exploit.mjs');
-const { parseArgs } = await import('../scripts/itf.mjs');
-const { repoRoot } = await import('../scripts/lib/repo.mjs');
+const { get, getJson, Throttle, redact, USER_AGENT } = await import('../lib/http.mjs');
+const nvd = await import('../lib/nvd.mjs');
+const { kevBlock, recentKev, fetchKevCatalog } = await import('../lib/kev.mjs');
+const { fetchEpss, epssUrl } = await import('../lib/epss.mjs');
+const grav = await import('../lib/gravatar.mjs');
+const hist = await import('../lib/history.mjs');
+const rec = await import('../lib/record.mjs');
+const rev = await import('../lib/reviewers.mjs');
+const br = await import('../lib/browse.mjs');
+const { isExploitCodeUrl, exploitRuleUnavailable, REVIEWED_CODE_REPOS, changeLinks } = await import('../lib/exploit.mjs');
+const { parseArgs } = await import('../itf.mjs');
+const { repoRoot, workflowOf, workDir } = await import('../lib/repo.mjs');
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
 
@@ -418,7 +418,7 @@ test('browse rows: KEV first, then EPSS percentile, then score; filter and pagin
 });
 
 const REAL_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
-const ITF = fileURLToPath(new URL('../scripts/itf.mjs', import.meta.url));
+const ITF = fileURLToPath(new URL('../itf.mjs', import.meta.url));
 
 /** sha256 of every file under dir, keyed by relative path. */
 function snapshot(dir) {
@@ -460,7 +460,7 @@ test('itf run from a temp copy writes only inside that copy; the real data/ is u
     let r = runItf(['register', '--linkedin', 'https://www.linkedin.com/in/tmp-admin', '--name', 'Tmp Admin'], { cwd: notRepo, conf });
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /No isthisfine repo/);
-    assert.equal(existsSync(join(conf, 'admin.json')), false);
+    assert.equal(existsSync(join(conf, 'identity.json')), false);
 
     // From inside the copy (a subdirectory works too): register, then save a new draft.
     r = runItf(['register', '--linkedin', 'https://www.linkedin.com/in/tmp-admin', '--name', 'Tmp Admin'], { cwd: join(copy, 'data'), conf });
@@ -476,6 +476,19 @@ test('itf run from a temp copy writes only inside that copy; the real data/ is u
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.ok(existsSync(join(copy, 'data', 'cves', 'CVE-2099-0009.json')));
     assert.ok(readFileSync(join(copy, 'data', 'reviewers.json'), 'utf8').includes('tmp-admin'));
+
+    // publish is an admin step: refused from the repo root or contribute/, allowed from admin/.
+    mkdirSync(join(copy, 'contribute'));
+    mkdirSync(join(copy, 'admin'));
+    for (const cwd of [copy, join(copy, 'contribute')]) {
+      r = runItf(['publish', 'CVE-2099-0009', '--summary', 'Should be refused.'], { cwd, conf });
+      assert.equal(r.status, 64, r.stdout + r.stderr);
+      assert.match(r.stderr, /admin step/);
+    }
+    assert.equal(JSON.parse(readFileSync(join(copy, 'data', 'cves', 'CVE-2099-0009.json'), 'utf8')).status, 'draft');
+    r = runItf(['publish', 'CVE-2099-0009', '--summary', 'Reviewed and published.'], { cwd: join(copy, 'admin'), conf });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(JSON.parse(readFileSync(join(copy, 'data', 'cves', 'CVE-2099-0009.json'), 'utf8')).status, 'published');
 
     // An explicit --root that isn't a repo is refused too.
     r = runItf(['whoami', '--root', notRepo], { cwd: copy, conf });
@@ -502,6 +515,23 @@ test('repoRoot: explicit path is final; otherwise the nearest repo above cwd', (
   }
 });
 
+test('work files live in the workflow folder: admin/.work from inside admin/, else contribute/.work', () => {
+  const root = join(tmpdir(), 'itf-root');
+  assert.equal(workflowOf(root, join(root, 'admin')), 'admin');
+  assert.equal(workflowOf(root, join(root, 'admin', 'x')), 'admin');
+  assert.equal(workflowOf(root, join(root, 'administrivia')), 'contribute');
+  assert.equal(workflowOf(root, join(root, 'contribute')), 'contribute');
+  assert.equal(workflowOf(root, root), 'contribute');
+  const saved = process.env.ISTHISFINE_WORK_DIR;
+  delete process.env.ISTHISFINE_WORK_DIR;
+  try {
+    assert.equal(workDir(root, join(root, 'admin')), join(root, 'admin', '.work'));
+    assert.equal(workDir(root, join(root, 'contribute')), join(root, 'contribute', '.work'));
+  } finally {
+    if (saved !== undefined) process.env.ISTHISFINE_WORK_DIR = saved;
+  }
+});
+
 test('parseArgs', () => {
   assert.deepEqual(parseArgs(['save', 'w.json', '--summary', 'Did a thing', '--ai', '--page=2']), { _: ['save', 'w.json'], flags: { summary: 'Did a thing', ai: true, page: '2' } });
 });
@@ -510,5 +540,5 @@ test('config.json defaults (requireSecondReviewer off in v1)', () => {
   const cfg = JSON.parse(readFileSync(new URL('../config.json', import.meta.url), 'utf8'));
   assert.equal(cfg.requireSecondReviewer, false);
   assert.equal(cfg.minOfficialScore, 7.5);
-  assert.ok(existsSync(new URL('../SKILL.md', import.meta.url)));
+  for (const f of ['contribute/AGENTS.md', 'contribute/CLAUDE.md', 'admin/AGENTS.md', 'admin/CLAUDE.md']) assert.ok(existsSync(join(REAL_ROOT, f)), `${f} is missing`);
 });
